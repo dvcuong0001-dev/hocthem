@@ -1,6 +1,6 @@
 // Nối giao diện với máy chủ Google: đăng nhập, tải dữ liệu, tự lưu thay đổi, gửi bài và tệp
 const GG = {
-  bat: !!CAU_HINH.api, phien: null, tt: '', luc: 0, anh: null, dang: null, hen: 0, thuLai: 0,
+  bat: !!CAU_HINH.api, ban: 1, phien: null, tt: '', luc: 0, anh: null, dang: null, hen: 0, thuLai: 0,
   BANG: ['lop', 'hs', 'ghiDanh', 'buoi', 'bai', 'nop', 'thu', 'dieuChinh', 'dinhKy', 'dong'],
   nho: {
     doc(k) { try { return JSON.parse(localStorage.getItem('so-lop-gg-' + k)); } catch { return null; } },
@@ -22,11 +22,12 @@ const GG = {
   trangThai(t) { GG.tt = t; const o = $('#ttLuu'); if (o) { o.textContent = t; o.dataset.loi = /^Chưa/.test(t); } },
 
   /* ---- Tải và so sánh dữ liệu ---- */
-  nap({ du }) {
+  nap({ du, ban }) {
+    if (ban) GG.ban = +ban;
     const cu = S && { nhap: S.nhap, xem: S.xem }, nho = GG.nho.doc('rieng-' + GG.khoa()) || {};
     S = { phienBan: 1, ...du, nhap: cu?.nhap || nho.nhap || {}, xem: cu?.xem || nho.xem || {} };
     if (GG.phien.vai !== 'gv') { S.xem.hs = GG.phien.id; S.xem.moPH = GG.phien.id; }
-    GG.luc = Date.now(); GG.anh = GG.chup();
+    Kho.donXem(); GG.luc = Date.now(); GG.anh = GG.chup();
   },
   cot: r => Object.fromEntries(Object.entries(r).filter(([k, v]) => k !== 'id' && k !== 'coMK' && v !== undefined).map(([k, v]) => [k, JSON.stringify(v)])),
   chup: () => Object.fromEntries(GG.BANG.map(t => [t, new Map(S[t].map(r => [r.id, GG.cot(r)]))])),

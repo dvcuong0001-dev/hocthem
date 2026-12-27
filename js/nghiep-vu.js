@@ -62,7 +62,7 @@ const Kho = {
     for (let i = 0; i < 24; i++, t = Ngay.themThang(t, 1)) { const u = Kho.uocThang(h, t); if (!u || du < u) break; du -= u; cuoi = t; }
     return cuoi;
   },
-  cacThang: () => [...new Set(S.thu.map(k => k.thang))].sort(),
+  cacThang: () => [...new Set(S.thu.concat(S.dieuChinh).map(k => k.thang))].sort(),
   noTruoc: (h, th) => Object.entries(Kho.soPhi(h).thang).reduce((s, [t, p]) => t < th ? s + p.con : s, 0),
   mucCua: g => g.mucRieng ?? Kho.lop(g.lop).hocPhi,
   taoKhoan(g, th) {
@@ -81,8 +81,9 @@ const Kho = {
   },
   thuTien(h, soTien, cach, ngay) { S.dong.push({ id: Kho.id('d'), hs: h, ngay, soTien, cach }); },
 
+  pinMoi: () => String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000),
   themHS(ten, sdtPH, truong, lop) {
-    const h = { id: Kho.id('h'), ten, truong, taiKhoan: taoTaiKhoan(ten, S.hs), sdtPH, pin: String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000), ghiChu: '' };
+    const h = { id: Kho.id('h'), ten, truong, taiKhoan: taoTaiKhoan(ten, S.hs), sdtPH, pin: Kho.pinMoi(), ghiChu: '' };
     S.hs.push(h);
     if (lop) Kho.vaoLop(h.id, lop);
     return h;
@@ -96,6 +97,44 @@ const Kho = {
     const th = Ngay.thang();
     if (!S.thu.some(k => k.thang === th)) Kho.taoThang(th);
     S.lop.forEach(l => Kho.taoBuoi(l, Ngay.tu(Ngay.nay()), 15));
+  },
+  // Đổi lịch: bỏ các buổi sắp tới còn trống rồi xếp lại 2 tuần. Buổi học bù có mã riêng nên giữ nguyên
+  xepLaiLich(l) {
+    const nay = Ngay.nay();
+    S.buoi = S.buoi.filter(b => !(b.lop === l.id && b.ngay >= nay && b.id === `${l.id}-${b.ngay.replace(/-/g, '')}` && !b.noiDung && !Object.keys(b.diemDanh).length && !Object.keys(b.nhanXet).length));
+    Kho.taoBuoi(l, Ngay.tu(nay), 15);
+  },
+  // Đổi mức cả tháng đã tạo, trừ em có mức riêng hoặc đã sửa tay
+  doiMucThang(l, th) {
+    S.thu.forEach(k => { const g = Kho.ghi(k.hs, l.id); if (k.lop === l.id && k.thang === th && k.soTien === k.goc && (!g || g.mucRieng == null)) k.goc = k.soTien = l.hocPhi; });
+  },
+  // Bài nộp chỉ còn thuộc lớp này: mất theo nếu xóa lớp
+  nopCuaLop(l) {
+    return S.nop.filter(n => { const b = Kho.bai(n.bai); return b && b.lop.includes(l) && (b.lop.length === 1 || Kho.ghi(n.hs, l) && !b.lop.some(x => x !== l && Kho.ghi(n.hs, x))); });
+  },
+  xoaLop(l, giuPhi) {
+    const ten = Kho.lop(l).ten, bo = Kho.nopCuaLop(l);
+    // Giữ học phí: đổi thành khoản ghi tên lớp, để số nợ và số dư của từng em không đổi
+    if (giuPhi) S.thu.filter(k => k.lop === l && k.soTien).forEach(k => S.dieuChinh.push({ id: 'x' + k.id, hs: k.hs, thang: k.thang, ten: `Học phí ${ten}${k.lyDo ? `, ${k.lyDo}` : ''}`, soTien: k.soTien }));
+    S.dieuChinh = giuPhi ? S.dieuChinh : S.dieuChinh.filter(d => d.lop !== l);
+    S.dieuChinh.forEach(d => { if (d.lop === l) { d.lop = ''; d.dot = ''; } });
+    S.nop = S.nop.filter(n => !bo.includes(n));
+    S.bai.forEach(b => { if (b.lop.includes(l)) b.lop = b.lop.filter(x => x !== l); });
+    ['thu', 'buoi', 'ghiDanh'].forEach(t => { S[t] = S[t].filter(x => x.lop !== l); });
+    S.lop = S.lop.filter(x => x.id !== l); Kho.donXem();
+  },
+  xoaHS(h) {
+    ['nop', 'thu', 'dieuChinh', 'dinhKy', 'dong', 'ghiDanh'].forEach(t => { S[t] = S[t].filter(x => x.hs !== h); });
+    S.buoi.forEach(b => { delete b.diemDanh[h]; delete b.nhanXet[h]; });
+    S.bai.forEach(b => { if (b.bo && b.bo.includes(h)) b.bo = b.bo.filter(x => x !== h); });
+    S.hs = S.hs.filter(x => x.id !== h); Kho.donXem();
+  },
+  // Bộ lọc và bản nháp đang trỏ tới lớp, học sinh đã xóa
+  donXem() {
+    if (!S.xem) return;
+    ['locLop', 'locPhi', 'locBai', 'khoLop'].forEach(k => { if (S.xem[k] && !Kho.lop(S.xem[k]) && S.xem[k].startsWith('l')) S.xem[k] = ''; });
+    const g = S.nhap && S.nhap.giao; if (g && g.lop) g.lop = g.lop.filter(Kho.lop);
+    if (S.xem.hs && !Kho.hs(S.xem.hs) && S.hs.length) S.xem.hs = (S.hs.find(h => Kho.lopCua(h.id).length) || S.hs[0]).id;
   },
   taoBuoi(lop, tu, soNgay) {
     for (let i = 0; i < soNgay; i++) {

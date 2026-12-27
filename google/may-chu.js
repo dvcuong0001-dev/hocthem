@@ -1,6 +1,6 @@
 // ===== Máy chủ Sổ lớp, chạy trong tài khoản Google của trung tâm =====
 // Hàm có dấu _ ở cuối là hàm nội bộ. Các hàm bạn được chạy tay: caiDat, datLaiMatKhauGiaoVien, xoaDuLieuGia.
-const MUI_GIO = 'Asia/Ho_Chi_Minh', PHIEN_BAN = '1.0';
+const MUI_GIO = 'Asia/Ho_Chi_Minh', PHIEN_BAN = '1.1';
 
 // Giờ luôn theo Việt Nam, không phụ thuộc cài đặt tài khoản
 Ngay.bayGio = () => Utilities.formatDate(new Date(), MUI_GIO, "yyyy-MM-dd'T'HH:mm");
@@ -72,10 +72,18 @@ function ghiVung_(t, hang, ds) {
 }
 // sua: các dòng thêm hoặc đổi; xoa: các id cần bỏ
 function ghi_(t, sua, xoa) {
-  const d = doc_(t), moi = [];
+  const d = doc_(t), moi = []; xoa = xoa || [];
+  // Nhiều dòng một lúc: ghi lại cả trang cho nhanh, thay vì từng dòng
+  if (xoa.length + sua.filter(o => d.hang[o.id]).length > 8) {
+    const bo = {}, thay = {}, sh = trang_(t), cu = sh.getLastRow(); xoa.forEach(id => { bo[id] = true; }); sua.forEach(o => { thay[o.id] = o; });
+    const ds = d.ds.filter(o => !bo[o.id]).map(o => thay[o.id] || o).concat(sua.filter(o => !d.hang[o.id]));
+    if (ds.length) ghiVung_(t, 2, ds);
+    if (cu > ds.length + 1) sh.getRange(ds.length + 2, 1, cu - ds.length - 1, sh.getLastColumn()).clearContent();
+    delete NHO_[t]; return;
+  }
   sua.forEach(o => { if (d.hang[o.id]) ghiVung_(t, d.hang[o.id], [o]); else moi.push(o); });
   if (moi.length) ghiVung_(t, trang_(t).getLastRow() + 1, moi);
-  (xoa || []).map(id => d.hang[id]).filter(Boolean).sort((a, b) => b - a).forEach(h => trang_(t).deleteRow(h));
+  xoa.map(id => d.hang[id]).filter(Boolean).sort((a, b) => b - a).forEach(h => trang_(t).deleteRow(h));
   delete NHO_[t];
 }
 function napS_(ten) { S = { nop: [], thu: [], dieuChinh: [], dinhKy: [], dong: [], buoi: [] }; ten.forEach(t => { S[t] = doc_(t).ds; }); }
@@ -143,7 +151,7 @@ const VIEC = {
         const cot = BANG[t][1], sua = [], xoa = [];
         cua.forEach(o => {
           const cu = tim_(t, o.id);
-          if (o.xoa) { if (t !== 'nop') xoa.push(o.id); return; }
+          if (o.xoa) { if (cu) xoa.push(o.id); return; }
           // Bài nộp: giáo viên chỉ được chấm, và chỉ chấm đúng lần nộp đang xem
           if (t === 'nop' && (!cu || cu.lan !== o.lan)) return void bo.push(o.id);
           const x = Object.assign({ id: o.id }, cu);
@@ -151,7 +159,11 @@ const VIEC = {
           sua.push(x);
         });
         ghi_(t, sua, xoa);
+        if (t === 'hs') dongBoTK_(sua, xoa);
       });
+      // Bài vừa nộp trong lúc giáo viên xóa học sinh
+      const hsXoa = (d.ops || []).filter(o => o.t === 'hs' && o.xoa).map(o => o.id);
+      if (hsXoa.length) ghi_('nop', [], doc_('nop').ds.filter(n => hsXoa.includes(n.hs)).map(n => n.id));
       return { bo };
     });
   },
@@ -221,6 +233,13 @@ const VIEC = {
     });
   },
 };
+// Tài khoản đăng nhập đi theo học sinh: đổi tên, đổi tài khoản, xóa
+function dongBoTK_(sua, xoa) {
+  const tk = doc_('tk').ds.filter(t => t.vai === 'hs'), doi = [];
+  sua.forEach(h => { const t = tk.find(x => x.id === h.id); if (t && (t.ten !== h.ten || t.taiKhoan !== h.taiKhoan)) doi.push(Object.assign({}, t, { ten: h.ten, taiKhoan: h.taiKhoan })); });
+  const bo = tk.filter(t => xoa.includes(t.id)).map(t => t.id);
+  if (doi.length || bo.length) ghi_('tk', doi, bo);
+}
 const chiGV_ = p => { if (p.vai !== 'gv') tuChoi_('Bạn không có quyền làm việc này.', 'quyen'); };
 
 // Bài đang mở và đúng là giao cho em này
@@ -249,7 +268,7 @@ function goiGV_() {
   const r = {}; CHINH.forEach(t => { r[t] = doc_(t).ds; });
   const co = {}; doc_('tk').ds.forEach(t => { co[t.id] = true; });
   r.hs = r.hs.map(h => Object.assign({}, h, { coMK: !!co[h.id] }));
-  return { du: r };
+  return { du: r, ban: PHIEN_BAN };
 }
 // Gói dữ liệu của riêng một em. Học sinh không nhận đáp án khi chưa được phép; phụ huynh nhận thêm chuyên cần và học phí.
 function goiNha_(hs, ph) {

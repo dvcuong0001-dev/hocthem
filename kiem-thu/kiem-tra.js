@@ -47,6 +47,15 @@ for (let i = 0; i < 5; i++) cam('dangNhap', { vai: 'ph', taiKhoan: 'khoinm', mat
 // Việc hằng ngày: đầu tháng tạo đủ khoản thu, chạy lại không trùng
 const thang = M.chay('Ngay.thang()'); duoc('ghi', { the: gv, ops: [...d2.thu, ...d2.dieuChinh.map(x => ({ ...x, dc: 1 }))].filter(x => x.thang === thang).map(x => ({ t: x.dc ? 'dieuChinh' : 'thu', id: x.id, xoa: 1 })) });
 M.chay('moiNgay()'); M.chay('moiNgay()'); const d3 = duoc('tai', { the: gv }).du; a.equal(d3.thu.filter(k => k.thang === thang).length, d3.ghiDanh.length); a.equal(d3.dieuChinh.filter(k => k.thang === thang).length, 1); a.equal(new Set(d3.buoi.map(b => b.id)).size, d3.buoi.length);
+// Sửa, xóa học sinh: tài khoản đi theo, bài nộp mất theo, người khác không đổi
+{
+  const mk2 = duoc('capMK', { the: gv, hs: ['h34', 'h1'] }).ds; duoc('ghi', { the: gv, ops: [{ t: 'hs', id: 'h34', v: { ten: 'Khôi Mới', taiKhoan: 'khoimoi' } }] });
+  cam('dangNhap', { taiKhoan: 'khoinm', matKhau: mk2[0].mk }, 'sai'); const k = duoc('dangNhap', { taiKhoan: 'khoimoi', matKhau: mk2[0].mk }); a.equal(k.ten, 'Khôi Mới');
+  const tr = duoc('tai', { the: gv }); a.equal(tr.ban, '1.1'); a(tr.du.nop.some(n => n.hs === 'h34'));
+  duoc('ghi', { the: gv, ops: [{ t: 'hs', id: 'h34', xoa: 1 }, ...['nop', 'thu', 'dong', 'ghiDanh'].flatMap(t => tr.du[t].filter(x => x.hs === 'h34').slice(t === 'nop' ? 1 : 0).map(x => ({ t, id: x.id, xoa: 1 })))] });
+  cam('tai', { the: k.the }, 'phien'); cam('dangNhap', { taiKhoan: 'khoimoi', matKhau: mk2[0].mk }, 'sai');
+  const s = duoc('tai', { the: gv }).du; for (const t of ['nop', 'thu', 'dong', 'ghiDanh']) a.deepEqual(s[t], tr.du[t].filter(x => x.hs !== 'h34'), t); a.equal(s.hs.length, tr.du.hs.length - 1); duoc('dangNhap', { taiKhoan: s.hs.find(h => h.id === 'h1').taiKhoan, matKhau: mk2[1].mk });
+}
 // Xóa dữ liệu giả, giữ giáo viên
 M.chay('xoaDuLieuGia()'); const d4 = duoc('tai', { the: gv }).du; a.equal(Object.values(d4).reduce((s, x) => s + x.length, 0), 0); duoc('ghi', { the: gv, ops: [{ t: 'lop', id: 'la', v: { ten: 'Lớp thật', lich: [], hocPhi: 1, mau: 0 } }] }); a.equal(duoc('tai', { the: gv }).du.lop[0].ten, 'Lớp thật');
 console.log('Tất cả kiểm tra đều đạt');

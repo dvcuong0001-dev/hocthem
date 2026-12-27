@@ -11,7 +11,7 @@ const chiTiet = (h, th) => [...Kho.khoan(h, th).filter(k => k.lyDo).map(k => `${
 
 V.phi = (th = Ngay.thang()) => {
   const sau = Ngay.thang(1), thangs = [...new Set([...Kho.cacThang().slice(-4), sau])].sort(), loc = S.xem.locPhi || '';
-  const chuaTao = !S.thu.some(k => k.thang === th);
+  const chuaTao = !Kho.cacThang().includes(th);
   const tatCa = sapTen(S.hs.filter(h => Kho.coPhi(h.id, th))).map(h => ({ h, p: Kho.phi(h.id, th), no: Kho.noTruoc(h.id, th), du: Kho.soPhi(h.id).du }));
   const ds = tatCa.filter(x => !loc || (loc === 'no' ? x.p.con + x.no > 0 : loc === 'du' ? x.du > 0 : Kho.khoan(x.h.id, th).some(k => k.lop === loc)));
   const tong = k => tatCa.reduce((s, x) => s + x.p[k], 0), phai = tong('phai'), dong = tong('dong'), thieu = tatCa.filter(x => x.p.con > 0).length;

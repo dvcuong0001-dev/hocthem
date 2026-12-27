@@ -42,16 +42,6 @@ V.cacLop = () => ({
     return `<a class="vo" style="${mau(l)}" href="#gv-lop-${l.id}"><div class="nhanvo"><h2>${esc(l.ten)}</h2><dl><div><dt>Sĩ số</dt><dd>${hs.length} em</dd></div><div><dt>Lịch</dt><dd>${lichChu(l)}</dd></div><div><dt>Học phí</dt><dd>${tien(l.hocPhi)}</dd></div></dl></div><div class="goc"><span>Điểm TB ${so(tb)}</span><span>${t ? `Đi học ${Math.round(cc.reduce((s, c) => s + c.co, 0) / t * 100)}%` : ''}</span></div></a>`;
   }).join('') || '<p class="trong">Chưa có lớp nào. Bấm "Thêm lớp" để bắt đầu.</p>'}</div>`,
 });
-HD.themLop = () => moHop('Thêm lớp', `<div><label for="lTen">Tên lớp</label><input class="o" id="lTen" name="ten" required placeholder="Ví dụ: Toán 10C"></div>
-  <fieldset style="border:0;padding:0;margin:0"><legend class="nhanO">Ngày học trong tuần</legend><div class="hangnut" style="justify-content:start">${[1, 2, 3, 4, 5, 6, 0].map(t => `<label class="tick"><input type="checkbox" name="thu" value="${t}">${Ngay.NGAN[t]}</label>`).join('')}</div></fieldset>
-  <div class="luoi hai"><div><label for="lGio">Giờ vào</label><input class="o" id="lGio" type="time" name="gio" value="18:00" required></div><div><label for="lDen">Giờ ra</label><input class="o" id="lDen" type="time" name="den" value="19:30" required></div></div>
-  <div><label for="lPhi">Học phí mặc định mỗi tháng</label><input class="o" id="lPhi" name="phi" inputmode="numeric" data-i="oTien" value="500.000" required></div>`, {
-  nut: 'Thêm lớp', luu(f) {
-    const d = new FormData(f), l = { id: Kho.id('l'), ten: d.get('ten').trim(), lich: d.getAll('thu').map(t => ({ thu: +t, gio: d.get('gio'), den: d.get('den') })), hocPhi: docTien(d.get('phi')), mau: S.lop.length % 4 };
-    if (!l.ten) return false;
-    S.lop.push(l); Kho.taoBuoi(l, new Date(), 14); location.hash = 'gv-lop-' + l.id; bao(`Đã thêm lớp ${l.ten}`);
-  },
-});
 NH.oTien = el => { const n = docTien(el.value); el.value = n ? n.toLocaleString('vi-VN') : ''; };
 
 /* ---- Trang lớp ---- */
@@ -61,7 +51,7 @@ V.lop = (id, tab = 'hocsinh') => {
   const hs = Kho.siSo(id);
   return {
     kieu: mau(l), lopDau: tab === 'diemdanh' ? 'gon' : '',
-    dau: `<div class="tieude"><div><a class="lui" href="#gv-lop">‹ Các lớp</a><h1>${esc(l.ten)}</h1></div><div class="nhanvo"><dl><div><dt>Sĩ số</dt><dd>${hs.length} em</dd></div><div><dt>Lịch</dt><dd>${lichChu(l)}</dd></div><div><dt>Học phí</dt><dd>${tien(l.hocPhi)}/tháng</dd></div></dl></div></div>`,
+    dau: `<div class="tieude"><div><a class="lui" href="#gv-lop">‹ Các lớp</a><h1>${esc(l.ten)}</h1><button class="nut trang vua caidat" data-a="suaLop" data-l="${id}">Cài đặt lớp</button></div><div class="nhanvo"><dl><div><dt>Sĩ số</dt><dd>${hs.length} em</dd></div><div><dt>Lịch</dt><dd>${lichChu(l)}</dd></div><div><dt>Học phí</dt><dd>${tien(l.hocPhi)}/tháng</dd></div></dl></div></div>`,
     than: `<nav class="tab" aria-label="Mục của lớp">${TAB.map(([k, t]) => `<a href="#gv-lop-${id}-${k}" ${k === tab ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav>${(TABLOP[tab] || TABLOP.hocsinh)(l, hs)}`,
   };
 };
@@ -147,7 +137,7 @@ V.hs = id => {
   const h = Kho.hs(id); if (!h) return V.cacHS();
   const d = Kho.diemHS(id), bai = S.bai.filter(b => Kho.duocGiao(b, id)).sort((a, b) => b.han.localeCompare(a.han)), th = Ngay.thang(), chuaVao = S.lop.filter(l => !Kho.ghi(id, l.id));
   return {
-    dau: `<div class="tieude"><div><a class="lui" href="#gv-hs">‹ Học sinh</a><h1>${esc(h.ten)}</h1><p class="nho">${[esc(h.truong), Kho.lopCua(id).map(l => esc(l.ten)).join(', ')].filter(Boolean).join(', ')}</p></div><div class="nhanvo"><dl><div><dt>Tài khoản</dt><dd>${esc(h.taiKhoan)}</dd></div><div><dt>Phụ huynh</dt><dd>${esc(h.sdtPH) || '–'}</dd></div><div><dt>PIN tra cứu</dt><dd>${h.pin}</dd></div></dl></div></div>`,
+    dau: `<div class="tieude"><div><a class="lui" href="#gv-hs">‹ Học sinh</a><h1>${esc(h.ten)}</h1><p class="nho">${[esc(h.truong), Kho.lopCua(id).map(l => esc(l.ten)).join(', ')].filter(Boolean).join(', ')}</p><button class="nut trang vua caidat" data-a="suaHS" data-h="${id}">Sửa thông tin</button></div><div class="nhanvo"><dl><div><dt>Tài khoản</dt><dd>${esc(h.taiKhoan)}</dd></div><div><dt>Phụ huynh</dt><dd>${esc(h.sdtPH) || '–'}</dd></div><div><dt>PIN tra cứu</dt><dd>${h.pin}</dd></div></dl></div></div>`,
     than: `<div class="chinhphu"><div>
       <section class="khoi"><div class="dauma"><h2>Điểm bài về nhà</h2><span class="so">Trung bình ${so(Kho.tbHS(id))}</span></div><div style="padding-top:16px">${bieuDo(d)}</div></section>
       <section class="khoi"><div class="dauma"><h2>Các bài đã giao</h2></div><ul class="ds">${bai.map(b => { const n = Kho.nop(b.id, id), k = n && Kho.kq(n); return `<li><div><b>${esc(b.ten)}</b><br><small>${n ? 'Nộp ' + gioNgay(n.luc) : 'Hạn ' + gioNgay(b.han)}</small></div>${n ? k.choCham ? `<a class="nut vua" href="#gv-cham-${n.id}">Chấm</a>` : `<a href="#gv-cham-${n.id}" class="diem" aria-label="Điểm ${so(k.tong)}, mở bài làm">${so(k.tong)}</a>` : Kho.hetHan(b) ? '<span class="the do">Không nộp</span>' : '<span class="the">Chưa nộp</span>'}</li>`; }).join('')}</ul></section></div>
