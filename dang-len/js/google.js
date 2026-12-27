@@ -169,7 +169,7 @@ HD.capMK = async ({ l, h }) => {
 
 /* ---- Học sinh nộp bài: gửi từng ảnh rồi gửi phiếu ---- */
 GG.nopBai = async (b, tl, f) => {
-  const nut = $$('.nut', f), chu = t => { const o = $('#loiHop'); o.style.color = 'inherit'; o.textContent = t; };
+  const nut = $$('.nut,.soat button', f), chu = t => { const o = $('#loiHop'); o.style.color = 'inherit'; o.textContent = t; };
   nut.forEach(n => { n.disabled = true; });
   try {
     tl.ma ??= Kho.id('m') + Math.random().toString(36).slice(2);
@@ -181,7 +181,7 @@ GG.nopBai = async (b, tl, f) => {
     }
     chu('Đang nộp bài…');
     const r = await GG.goi('nopBai', { bai: b.id, ma: tl.ma, traLoi: { tn: tl.tn, ds: tl.ds, tln: tl.tln, anh } });
-    delete S.nhap[khoaLam(b)]; GG.nap(r); GG.luu(); $('#hop').close(); bao('Đã nộp bài');
+    delete S.nhap[khoaLam(b)]; delete cauDang[b.id]; GG.nap(r); GG.luu(); $('#hop').close(); bao('Đã nộp bài');
     location.hash = 'hs-kq-' + Kho.nop(b.id, S.xem.hs).id;
   } catch (e) { if (GG.phien) { loiHop(e.message); $('#loiHop').style.color = ''; nut.forEach(n => { n.disabled = false; }); } }
 };

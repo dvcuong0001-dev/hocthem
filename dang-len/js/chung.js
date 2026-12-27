@@ -19,8 +19,11 @@ const cauTrucChu = c => [c.tn && `${c.tn} trắc nghiệm`, c.ds && `${c.ds} ch�
 
 const ICON = {
   nha: '<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>', lop: '<path d="M6 3h13v18H6zM6 3a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2M10 8h5"/>',
-  nguoi: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/>', bai: '<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5"/>', tien: '<path d="M3 6h18v12H3z"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9v6M18 9v6"/>',
+  nguoi: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/>', bai: '<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5"/>', tien: '<path d="M3 6h18v12H3z"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9v6M18 9v6"/>', diem: '<path d="M4 20V11M10 20V4M16 20v-7M2 20h19"/>',
 };
+// Điện thoại dùng màn hình riêng: thẻ ở cuối trang và khay trả lời từng câu
+const DT = matchMedia('(max-width:760px)');
+const navDuoi = (dang, ds) => `<nav class="navduoi" aria-label="Các phần">${ds.map(([h, i, t]) => `<a href="#${h}" ${h === dang ? 'aria-current="page"' : ''}>${icon(i)}<span>${t}</span></a>`).join('')}</nav>`;
 const icon = t => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICON[t]}</svg>`;
 
 let hen;
@@ -50,6 +53,12 @@ const HD = {
     const t = $('.trangs', el.closest('.de')), z = Math.min(300, Math.max(50, (+t.dataset.z || 100) + +k));
     t.dataset.z = z; t.style.width = z + '%';
   },
+  // Điện thoại: một chạm để phóng to, giữ nguyên chỗ đang đọc
+  phongTo(_, el) {
+    const o = $('.de .cu'), t = $('.trangs', o), to = t.dataset.z !== '170', cu = o.scrollTop / t.offsetHeight;
+    t.dataset.z = to ? 170 : 100; t.style.width = t.dataset.z + '%'; el.textContent = to ? 'Vừa khổ' : 'Phóng to';
+    o.scrollTop = cu * t.offsetHeight; o.scrollLeft = 0;
+  },
 };
 const NH = {};
 
@@ -70,8 +79,8 @@ HD.chonO = ({ i2, y, x }, el) => {
   const { tl, sau } = phieuDang;
   if (y === '') tl.tn[i2] = tl.tn[i2] === x ? '' : x; else { tl.ds[i2] ??= ['', '', '', '']; tl.ds[i2][y] = tl.ds[i2][y] === x ? '' : x; }
   const v = y === '' ? tl.tn[i2] : tl.ds[i2][y];
-  $$('.tron', el.parentElement).forEach(b => b.setAttribute('aria-pressed', b.dataset.x === v));
-  sau();
+  $$('[data-a=chonO]', el.parentElement).forEach(b => b.setAttribute('aria-pressed', b.dataset.x === v));
+  sau(el, v);
 };
 NH.tln = el => { phieuDang.tl.tln[el.dataset.i2] = el.value; phieuDang.sau(); };
 
@@ -97,6 +106,14 @@ function trangMau(b) {
   if (b.de) return DE_MAU[b.de].trang.map((t, i) => `<div class="giay"><div>${dauDe(i + 1)}${i ? '' : `<p style="text-align:center"><b>${esc(b.ten)}</b></p>`}${t}</div></div>`).join('');
   return `<div class="giay"><div>${dauDe(1)}<p style="text-align:center"><b>${esc(b.ten)}</b></p><p>Đây là bài cũ trong dữ liệu giả nên không có nội dung đề. Ba bài đang mở của Toán 9A, Toán 11B và Toán 12A có đề đầy đủ để làm thử.</p></div></div>`;
 }
+// Tỉ lệ lề trắng trái, phải của một trang PDF. Trang scan nền xám thì coi như không có lề.
+function leTrang(cv) {
+  const w = 500, h = Math.round(w * cv.height / cv.width), c = Object.assign(document.createElement('canvas'), { width: w, height: h }), g = c.getContext('2d', { willReadFrequently: true });
+  g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(cv, 0, 0, w, h);
+  const d = g.getImageData(0, 0, w, h).data; let t = w, p = -1;
+  for (let y = 0; y < h; y++) for (let x = 0, i = y * w * 4; x < w; x++, i += 4) if (d[i] + d[i + 1] + d[i + 2] < 690) { if (x < t) t = x; if (x > p) p = x; }
+  return p < 0 ? null : [t / w, 1 - (p + 1) / w];
+}
 let pdfjs;
 const taiPDFjs = () => pdfjs ??= new Promise((ok, loi) => {
   const g = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/', s = document.createElement('script');
@@ -113,12 +130,15 @@ async function ganDe(goc) {
     try {
       const lib = await taiPDFjs(), pdf = await lib.getDocument({ data: await blob.arrayBuffer(), isEvalSupported: false }).promise;
       t.innerHTML = lap(pdf.numPages, i => `<div class="giay" style="aspect-ratio:210/297"><canvas aria-label="Đề, trang ${i + 1}"></canvas></div>`);
-      const cv = $$('canvas', t);
+      const cv = $$('canvas', t), cat = DT.matches && t.closest('.lam'); let le = [0.2, 0.2];
       for (let i = 0; i < cv.length && t.isConnected; i++) {
         const p = await pdf.getPage(i + 1), v = p.getViewport({ scale: 1500 / p.getViewport({ scale: 1 }).width });
         cv[i].width = v.width; cv[i].height = v.height;
         await p.render({ canvasContext: cv[i].getContext('2d'), viewport: v }).promise;
         cv[i].parentElement.style.aspectRatio = 'auto';
+        // Các trang cắt chung một mức để chữ to bằng nhau
+        const l = cat && leTrang(cv[i]);
+        if (l) { le = le.map((x, k) => Math.max(0, Math.min(x, l[k] - 0.02))); const k = 1 / (1 - le[0] - le[1]); cv.slice(0, i + 1).forEach(c => { c.style.width = k * 100 + '%'; c.style.marginLeft = -le[0] * k * 100 + '%'; }); }
       }
     } catch (e) { loi(e.message === 'mang' ? 'Không tải được trình đọc PDF. Kiểm tra mạng rồi mở lại bài.' : 'Không đọc được file PDF này. File có thể bị hỏng hoặc đặt mật khẩu.'); }
   }
