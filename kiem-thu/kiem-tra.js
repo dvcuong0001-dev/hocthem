@@ -5,7 +5,8 @@ const goi = (viec, d) => M.goi({ viec, ...d }), duoc = (v, d) => { const r = goi
 const gv = duoc('dangNhap', { taiKhoan: 'giaovien', matKhau: lay(/giaovien \/ (\S+)/) }).the, hs = duoc('dangNhap', { taiKhoan: 'KhoiNM ', matKhau: lay(/mẫu: khoinm \/ (\w+)\n/) }).the, pinK = lay(/PIN (\d+)/), ph = duoc('dangNhap', { vai: 'ph', taiKhoan: 'khoinm', matKhau: pinK }).the;
 // Đọc lại đúng y dữ liệu đã ghi
 const du = duoc('tai', { the: gv }).du, mau = M.chay('JSON.stringify(taoDuLieu())'), m = JSON.parse(mau);
-for (const t of ['lop', 'ghiDanh', 'buoi', 'thu', 'dong']) a.deepEqual(du[t], m[t], t);
+for (const t of ['buoi', 'thu', 'dong']) a.deepEqual(du[t], m[t], t);
+for (const t of ['lop', 'ghiDanh']) a.deepEqual(du[t], m[t].map(x => ({ ...x, nghi: '' })), t);
 a.equal(du.nop.length, m.nop.length); a.deepEqual(du.nop[0].traLoi, m.nop[0].traLoi); a.deepEqual(du.bai[18].dapAn, m.bai[18].dapAn);
 // Không phiên, phiên giả, sai quyền
 cam('tai', {}, 'phien'); cam('tai', { the: hs.replace(/.$/, c => c === 'A' ? 'B' : 'A') + 'x' }, 'phien'); cam('constructor', { the: gv });
@@ -47,11 +48,24 @@ for (let i = 0; i < 5; i++) cam('dangNhap', { vai: 'ph', taiKhoan: 'khoinm', mat
 // Việc hằng ngày: đầu tháng tạo đủ khoản thu, chạy lại không trùng
 const thang = M.chay('Ngay.thang()'); duoc('ghi', { the: gv, ops: [...d2.thu, ...d2.dieuChinh.map(x => ({ ...x, dc: 1 }))].filter(x => x.thang === thang).map(x => ({ t: x.dc ? 'dieuChinh' : 'thu', id: x.id, xoa: 1 })) });
 M.chay('moiNgay()'); M.chay('moiNgay()'); const d3 = duoc('tai', { the: gv }).du; a.equal(d3.thu.filter(k => k.thang === thang).length, d3.ghiDanh.length); a.equal(d3.dieuChinh.filter(k => k.thang === thang).length, 1); a.equal(new Set(d3.buoi.map(b => b.id)).size, d3.buoi.length);
+// Nghỉ học: bảng cũ chưa có cột, việc hằng ngày không tạo thêm, dữ liệu cũ còn nguyên
+{
+  M.chay("['lop','hs','ghiDanh'].forEach(t => { const s = trang_(t), n = Object.keys(BANG[t][1]).length; s.o.forEach(r => { r.length = Math.min(r.length, n - 1); }); }); NHO_ = {}; 1");
+  const t0 = duoc('tai', { the: gv }).du; a.equal(t0.lop[0].nghi, ''); a.equal(t0.hs.length, d3.hs.length);
+  const ph1 = t0.hs.find(h => h.id === 'h1'), p1 = duoc('dangNhap', { vai: 'ph', taiKhoan: ph1.taiKhoan, matKhau: ph1.pin }).the, truoc = duoc('tai', { the: p1 }).du;
+  const qua = M.chay("Ngay.iso(Ngay.cong(Ngay.tu(Ngay.nay()), -1))");
+  duoc('ghi', { the: gv, ops: [{ t: 'hs', id: 'h1', v: { nghi: qua } }, { t: 'lop', id: 'l11', v: { nghi: qua } }, ...t0.thu.filter(k => k.thang === thang).map(k => ({ t: 'thu', id: k.id, xoa: 1 })), ...t0.buoi.filter(b => b.ngay > qua).map(b => ({ t: 'buoi', id: b.id, xoa: 1 }))] });
+  a.equal(M.chay("trang_('hs').o[0].slice(-1)[0]"), 'nghi'); M.chay('moiNgay()');
+  const t1 = duoc('tai', { the: gv }).du, moi = t1.thu.filter(k => k.thang === thang); a(moi.length > 0 && !moi.some(k => k.hs === 'h1' || k.lop === 'l11')); a.equal(moi.length, t1.ghiDanh.filter(g => g.hs !== 'h1' && g.lop !== 'l11').length);
+  a(t1.buoi.some(b => b.ngay > qua && b.lop === 'l9') && !t1.buoi.some(b => b.ngay > qua && b.lop === 'l11'));
+  const sau = duoc('tai', { the: p1 }).du; a.equal(sau.hs[0].nghi, qua); a.equal(sau.dong.length, truoc.dong.length); a.equal(sau.nop.length, truoc.nop.length); a.equal(sau.buoi.filter(b => b.diemDanh.h1).length, truoc.buoi.filter(b => b.diemDanh.h1).length);
+  duoc('ghi', { the: gv, ops: [{ t: 'hs', id: 'h1', v: { nghi: '' } }] });
+}
 // Sửa, xóa học sinh: tài khoản đi theo, bài nộp mất theo, người khác không đổi
 {
   const mk2 = duoc('capMK', { the: gv, hs: ['h34', 'h1'] }).ds; duoc('ghi', { the: gv, ops: [{ t: 'hs', id: 'h34', v: { ten: 'Khôi Mới', taiKhoan: 'khoimoi' } }] });
   cam('dangNhap', { taiKhoan: 'khoinm', matKhau: mk2[0].mk }, 'sai'); const k = duoc('dangNhap', { taiKhoan: 'khoimoi', matKhau: mk2[0].mk }); a.equal(k.ten, 'Khôi Mới');
-  const tr = duoc('tai', { the: gv }); a.equal(tr.ban, '1.1'); a(tr.du.nop.some(n => n.hs === 'h34'));
+  const tr = duoc('tai', { the: gv }); a.equal(tr.ban, '1.2'); a(tr.du.nop.some(n => n.hs === 'h34'));
   duoc('ghi', { the: gv, ops: [{ t: 'hs', id: 'h34', xoa: 1 }, ...['nop', 'thu', 'dong', 'ghiDanh'].flatMap(t => tr.du[t].filter(x => x.hs === 'h34').slice(t === 'nop' ? 1 : 0).map(x => ({ t, id: x.id, xoa: 1 })))] });
   cam('tai', { the: k.the }, 'phien'); cam('dangNhap', { taiKhoan: 'khoimoi', matKhau: mk2[0].mk }, 'sai');
   const s = duoc('tai', { the: gv }).du; for (const t of ['nop', 'thu', 'dong', 'ghiDanh']) a.deepEqual(s[t], tr.du[t].filter(x => x.hs !== 'h34'), t); a.equal(s.hs.length, tr.du.hs.length - 1); duoc('dangNhap', { taiKhoan: s.hs.find(h => h.id === 'h1').taiKhoan, matKhau: mk2[1].mk });

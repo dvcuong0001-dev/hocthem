@@ -1,6 +1,6 @@
 // ===== Máy chủ Sổ lớp, chạy trong tài khoản Google của trung tâm =====
 // Hàm có dấu _ ở cuối là hàm nội bộ. Các hàm bạn được chạy tay: caiDat, datLaiMatKhauGiaoVien, xoaDuLieuGia.
-const MUI_GIO = 'Asia/Ho_Chi_Minh', PHIEN_BAN = '1.1';
+const MUI_GIO = 'Asia/Ho_Chi_Minh', PHIEN_BAN = '1.2';
 
 // Giờ luôn theo Việt Nam, không phụ thuộc cài đặt tài khoản
 Ngay.bayGio = () => Utilities.formatDate(new Date(), MUI_GIO, "yyyy-MM-dd'T'HH:mm");
@@ -9,9 +9,9 @@ Ngay.thang = (lui = 0) => Ngay.themThang(Ngay.nay().slice(0, 7), lui);
 
 // Kiểu cột: s chữ, n số, b có/không, j dữ liệu gộp, x chỉ để xem (máy tự ghi, không đọc lại)
 const BANG = {
-  lop: ['Lop', { id: 's', ten: 's', lich: 'j', hocPhi: 'n', mau: 'n' }],
-  hs: ['HocSinh', { id: 's', ten: 's', truong: 's', taiKhoan: 's', sdtPH: 's', pin: 's', ghiChu: 's' }],
-  ghiDanh: ['GhiDanh', { id: 's', hs: 's', lop: 's', mucRieng: 'n', lyDoMuc: 's', tenHS: 'x', tenLop: 'x' }],
+  lop: ['Lop', { id: 's', ten: 's', lich: 'j', hocPhi: 'n', mau: 'n', nghi: 's' }],
+  hs: ['HocSinh', { id: 's', ten: 's', truong: 's', taiKhoan: 's', sdtPH: 's', pin: 's', ghiChu: 's', nghi: 's' }],
+  ghiDanh: ['GhiDanh', { id: 's', hs: 's', lop: 's', mucRieng: 'n', lyDoMuc: 's', tenHS: 'x', tenLop: 'x', nghi: 's' }],
   buoi: ['BuoiHoc', { id: 's', lop: 's', ngay: 's', gio: 's', den: 's', noiDung: 's', diemDanh: 'j', nhanXet: 'j', tenLop: 'x' }],
   bai: ['BaiTap', { id: 's', ten: 's', lop: 'j', bo: 'j', de: 's', tep: 's', loai: 's', file: 's', cauTruc: 'j', diem: 'j', thang: 's', dapAn: 'j', giao: 's', han: 's', soLan: 'n', hienDapAn: 's', nopTre: 'b', goc: 's' }],
   nop: ['BaiNop', { id: 's', bai: 's', hs: 's', luc: 's', lan: 'n', traLoi: 'j', diemTL: 'j', net: 'j', loiPhe: 's', ma: 's', tenHS: 'x' }],
@@ -67,6 +67,8 @@ const dinhDang_ = t => Object.values(BANG[t][1]).map(k => k === 'n' ? '#,##0' : 
 function ghiVung_(t, hang, ds) {
   const sh = trang_(t), het = hang + ds.length - 1;
   if (het > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), het - sh.getMaxRows() + 200);
+  // Bảng tạo từ bản cũ còn thiếu cột mới: bổ sung tiêu đề
+  if (sh.getLastColumn() < Object.keys(BANG[t][1]).length) sh.getRange(1, 1, 1, Object.keys(BANG[t][1]).length).setValues([Object.keys(BANG[t][1])]);
   const o = ds.map(x => thanhHang_(t, x)), dd = dinhDang_(t), v = sh.getRange(hang, 1, ds.length, dd.length);
   v.setNumberFormats(ds.map(() => dd)); v.setValues(o);
 }
@@ -189,7 +191,7 @@ const VIEC = {
     if (by.length > (gv ? 15e6 : 5e6)) tuChoi_('Tệp quá lớn.');
     let ten = String(d.ten || 'de').replace(/[\\/:*?"<>|\n]/g, ' ').slice(0, 100), noi = ['Đề bài'], bai = '';
     if (!gv) {
-      napS_(['lop', 'hs', 'ghiDanh', 'bai']);
+      napS_(['lop', 'hs', 'ghiDanh', 'bai', 'nop']);
       const b = duocLam_(d.bai, p.id), lop = b.lop.find(l => Kho.ghi(p.id, l));
       if (doc_('tep').ds.filter(x => x.hs === p.id && x.bai === b.id).length >= 40) tuChoi_('Em đã gửi quá nhiều ảnh cho bài này. Hãy báo giáo viên.');
       bai = b.id; noi = ['Bài làm', Kho.lop(lop).ten, b.ten + ' (' + b.id + ')']; ten = Kho.hs(p.id).ten + ' - ' + Ngay.bayGio().replace(/[T:]/g, ' ') + (mime === 'image/png' ? '.png' : '.jpg');
@@ -206,7 +208,7 @@ const VIEC = {
     if (!t) cam();
     if (p.vai !== 'gv') {
       if (t.loai === 'anh') { if (t.hs !== p.id) cam(); }
-      else { napS_(['lop', 'hs', 'ghiDanh', 'bai']); if (!S.bai.some(b => b.tep === t.id && Kho.duocGiao(b, p.id))) cam(); }
+      else { napS_(['lop', 'hs', 'ghiDanh', 'bai', 'nop']); if (!S.bai.some(b => b.tep === t.id && Kho.duocGiao(b, p.id))) cam(); }
     }
     return { b64: Utilities.base64Encode(DriveApp.getFileById(t.drive).getBlob().getBytes()), mime: t.mime };
   },
@@ -291,8 +293,8 @@ function goiNha_(hs, ph) {
   const mot = m => m && m[hs] ? { [hs]: m[hs] } : {};
   return { du: {
     lop: S.lop.filter(l => lopXem.includes(l.id)).map(l => Object.assign({}, l, ph ? {} : { hocPhi: 0 })),
-    hs: [{ id: h.id, ten: h.ten, truong: h.truong, taiKhoan: h.taiKhoan }],
-    ghiDanh: ghi.map(g => ph ? g : { id: g.id, hs: g.hs, lop: g.lop, mucRieng: null, lyDoMuc: '' }),
+    hs: [{ id: h.id, ten: h.ten, truong: h.truong, taiKhoan: h.taiKhoan, nghi: h.nghi }],
+    ghiDanh: ghi.map(g => ph ? g : { id: g.id, hs: g.hs, lop: g.lop, mucRieng: null, lyDoMuc: '', nghi: g.nghi }),
     buoi: ph ? S.buoi.filter(b => lopXem.includes(b.lop)).map(b => Object.assign({}, b, { diemDanh: mot(b.diemDanh), nhanXet: mot(b.nhanXet) })) : [],
     bai, nop: nopRa, thu: ph ? cua(S.thu) : [], dieuChinh: ph ? cua(S.dieuChinh) : [], dinhKy: ph ? cua(S.dinhKy) : [], dong: ph ? cua(S.dong) : [],
   } };

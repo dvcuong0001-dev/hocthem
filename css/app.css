@@ -188,3 +188,5 @@ dialog form,dialog .trong-hop{padding:22px;display:grid;gap:14px}dialog .hangnut
 .omau{display:inline-block;width:32px;height:22px;border-radius:4px;background:var(--mau)}
 .vungxoa{border-top:1px solid var(--line);padding-top:10px}.vungxoa .lien{color:var(--do)}
 @media(max-width:700px){.gon .caidat{display:none}}
+.bangnghi{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;margin-bottom:20px}[hidden]{display:none!important}.hangnut.caidat{justify-content:flex-start}
+@media(max-width:700px){.gon .hangnut.caidat{display:none}}
