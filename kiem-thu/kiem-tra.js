@@ -1,0 +1,52 @@
+// Kiểm tra máy chủ: quyền, đáp án, nộp bài, học phí. Chạy: node kiem-thu/kiem-tra.js
+const a = require('assert'), M = require('./may-chu-gia.js');
+M.chay('caiDat()'); const nk = M.nhatKy.join('\n'), lay = r => nk.match(r)[1];
+const goi = (viec, d) => M.goi({ viec, ...d }), duoc = (v, d) => { const r = goi(v, d); a(r.ok, v + ': ' + r.loi); return r.kq; }, cam = (v, d, ma) => { const r = goi(v, d); a(!r.ok, v + ' phải bị từ chối'); if (ma) a.equal(r.ma, ma, r.loi); return r; };
+const gv = duoc('dangNhap', { taiKhoan: 'giaovien', matKhau: lay(/giaovien \/ (\S+)/) }).the, hs = duoc('dangNhap', { taiKhoan: 'KhoiNM ', matKhau: lay(/mẫu: khoinm \/ (\w+)\n/) }).the, pinK = lay(/PIN (\d+)/), ph = duoc('dangNhap', { vai: 'ph', taiKhoan: 'khoinm', matKhau: pinK }).the;
+// Đọc lại đúng y dữ liệu đã ghi
+const du = duoc('tai', { the: gv }).du, mau = M.chay('JSON.stringify(taoDuLieu())'), m = JSON.parse(mau);
+for (const t of ['lop', 'ghiDanh', 'buoi', 'thu', 'dong']) a.deepEqual(du[t], m[t], t);
+a.equal(du.nop.length, m.nop.length); a.deepEqual(du.nop[0].traLoi, m.nop[0].traLoi); a.deepEqual(du.bai[18].dapAn, m.bai[18].dapAn);
+// Không phiên, phiên giả, sai quyền
+cam('tai', {}, 'phien'); cam('tai', { the: hs.replace(/.$/, c => c === 'A' ? 'B' : 'A') + 'x' }, 'phien'); cam('constructor', { the: gv });
+for (const the of [hs, ph]) { cam('ghi', { the, ops: [{ t: 'dong', id: 'x', v: { hs: 'h34', soTien: 1 } }] }, 'quyen'); cam('capMK', { the, hs: ['h1'] }, 'quyen'); }
+cam('nopBai', { the: ph, bai: 'b17' });
+// Học sinh: không lộ đáp án, không thấy em khác
+const h = duoc('tai', { the: hs }).du, chu = JSON.stringify(h), b17 = h.bai.find(b => b.id === 'b17');
+a.deepEqual(b17.dapAn.tn, ['', '', '', '', '', '']); a.equal(b17.mo, false); a.equal(h.hs.length, 1); a(!('pin' in h.hs[0]) && !('ghiChu' in h.hs[0]) && !('sdtPH' in h.hs[0]));
+a(h.nop.every(n => n.hs === 'h34')); a.equal(h.thu.length + h.dong.length + h.buoi.length, 0); a(!chu.includes(pinK)); a(h.bai.every(b => b.bo === null));
+const p = duoc('tai', { the: ph }).du; a(p.bai.every(b => b.dapAn.tn.every(x => x === ''))); a(p.buoi.length > 5 && p.buoi.every(b => Object.keys(b.diemDanh).every(k => k === 'h34'))); a(p.thu.length && p.thu.every(k => k.hs === 'h34')); a(!JSON.stringify(p).includes('Tính toán nhanh'));
+// Tệp
+const jpg = Buffer.concat([Buffer.from('ffd8ffe000', 'hex'), Buffer.alloc(300, 7)]).toString('base64'), pdf = Buffer.from('%PDF-1.4 abc').toString('base64');
+cam('taiLen', { the: hs, bai: 'b17', b64: pdf }); cam('taiLen', { the: hs, bai: 'b19', b64: jpg }); cam('taiLen', { the: hs, bai: 'b17', b64: Buffer.from('<html>').toString('base64') }); cam('taiLen', { the: ph, b64: jpg });
+const anh = duoc('taiLen', { the: hs, bai: 'b17', b64: jpg }).id, de = duoc('taiLen', { the: gv, ten: 'de/1.pdf', b64: pdf }).id;
+a.equal(duoc('taiVe', { the: hs, id: anh }).b64, jpg); cam('taiVe', { the: hs, id: de }); cam('taiVe', { the: ph, id: anh }.id ? { the: hs, id: 'drv1' } : {});
+// Nộp bài
+const dung = m.bai.find(b => b.id === 'b17').dapAn, tl = { ...dung, tn: ['A', ...dung.tn.slice(1)], anh: [{ tep: anh }, { tep: 'bậy' }] };
+cam('nopBai', { the: hs, bai: 'b16', traLoi: tl }, 'hetHan'); cam('nopBai', { the: hs, bai: 'b19', traLoi: tl });
+let r = duoc('nopBai', { the: hs, bai: 'b17', ma: 'm1', traLoi: { ...tl, tn: [...tl.tn, 'Z'] } }), n = r.du.nop.find(x => x.bai === 'b17');
+a.equal(n.kq.tuDong, 7.5); a.equal(n.kq.choCham, true); a.equal(n.traLoi.anh.length, 1); a.equal(n.traLoi.tn.length, 6); a.deepEqual(n.kq.tn, []); a.equal(n.lan, 1);
+a.equal(duoc('nopBai', { the: hs, bai: 'b17', ma: 'm1', traLoi: tl }).du.nop.find(x => x.bai === 'b17').lan, 1, 'gửi lại không tính thêm lần');
+// Chấm: chỉ đúng lần nộp, chỉ cột được phép
+a.deepEqual(duoc('ghi', { the: gv, ops: [{ t: 'nop', id: n.id, lan: 1, v: { diemTL: [1.5], loiPhe: '=Tốt', luc: '2000-01-01T00:00', net: { 0: [{ p: [[0.1, 0.2], [0.3, 0.4]], l: 1 }] } } }] }).bo, []);
+n = duoc('tai', { the: hs }).du.nop.find(x => x.bai === 'b17'); a.equal(n.kq.tong, 9); a.equal(n.loiPhe, '=Tốt'); a(n.luc > '2020'); a.equal(n.net[0].length, 1);
+duoc('nopBai', { the: hs, bai: 'b17', ma: 'm2', traLoi: tl }); a.deepEqual(duoc('ghi', { the: gv, ops: [{ t: 'nop', id: n.id, lan: 1, v: { diemTL: [2] } }] }).bo, [n.id]); cam('nopBai', { the: hs, bai: 'b17', ma: 'm3', traLoi: tl });
+// Bài hiện đáp án ngay: chưa nộp thì vẫn chưa thấy
+duoc('ghi', { the: gv, ops: [{ t: 'bai', id: 'moi1', v: { ...m.bai[17], id: 'sai', lop: ['l12'], bo: ['h27'], hienDapAn: 'ngay', soLan: 1, goc: 'moi1', tep: de } }] });
+let q = duoc('tai', { the: hs }).du.bai.find(b => b.id === 'moi1'); a.equal(q.mo, false); a.equal(q.dapAn.tn[0], ''); a.equal(duoc('taiVe', { the: hs, id: de }).b64, pdf);
+q = duoc('nopBai', { the: hs, bai: 'moi1', ma: 'z', traLoi: {} }).du.bai.find(b => b.id === 'moi1'); a.equal(q.mo, true); a.equal(q.dapAn.tn[0], 'B');
+// Thêm, sửa, xóa dòng; dữ liệu dễ bị Sheets hiểu sai
+duoc('ghi', { the: gv, ops: [{ t: 'hs', id: 'hm', v: { ten: '+Lê "A"', truong: '2026-12-01', taiKhoan: 'alem', sdtPH: '0900555001', pin: '012345', ghiChu: '-1' } }, { t: 'ghiDanh', id: 'hm-l9', v: { hs: 'hm', lop: 'l9', mucRieng: null, lyDoMuc: '' } }, { t: 'dong', id: 'd1', xoa: 1 }, { t: 'dong', id: 'dm', v: { hs: 'hm', ngay: '2026-12-27', soTien: 1250000, cach: 'Tiền mặt' } }] });
+const d2 = duoc('tai', { the: gv }).du, hm = d2.hs.find(x => x.id === 'hm'); a.equal(hm.ten, '+Lê "A"'); a.equal(hm.truong, '2026-12-01'); a.equal(hm.pin, '012345'); a.equal(hm.sdtPH, '0900555001'); a.equal(hm.ghiChu, '-1'); a.equal(hm.coMK, false);
+a(!d2.dong.some(x => x.id === 'd1')); a.equal(d2.dong.find(x => x.id === 'dm').soTien, 1250000); a.equal(d2.dong.length, m.dong.length);
+// Mật khẩu: cấp mới làm phiên cũ hết hiệu lực; đổi PIN cũng vậy
+const mk = duoc('capMK', { the: gv, hs: ['h34', 'hm'] }).ds; a.equal(mk.length, 2); cam('tai', { the: hs }, 'phien');
+const hs2 = duoc('dangNhap', { taiKhoan: 'khoinm', matKhau: mk[0].mk }).the; cam('doiMK', { the: hs2, cu: 'sai', moi: 'abcdef1' }, 'sai'); cam('doiMK', { the: hs2, cu: mk[0].mk, moi: 'abc' }); duoc('doiMK', { the: hs2, cu: mk[0].mk, moi: 'abcdef1' }); cam('tai', { the: hs2 }, 'phien');
+duoc('ghi', { the: gv, ops: [{ t: 'hs', id: 'h34', v: { pin: '999999' } }] }); cam('tai', { the: ph }, 'phien');
+for (let i = 0; i < 5; i++) cam('dangNhap', { vai: 'ph', taiKhoan: 'khoinm', matKhau: '000000' }, 'sai'); cam('dangNhap', { vai: 'ph', taiKhoan: 'khoinm', matKhau: '999999' }, 'khoa');
+// Việc hằng ngày: đầu tháng tạo đủ khoản thu, chạy lại không trùng
+const thang = M.chay('Ngay.thang()'); duoc('ghi', { the: gv, ops: [...d2.thu, ...d2.dieuChinh.map(x => ({ ...x, dc: 1 }))].filter(x => x.thang === thang).map(x => ({ t: x.dc ? 'dieuChinh' : 'thu', id: x.id, xoa: 1 })) });
+M.chay('moiNgay()'); M.chay('moiNgay()'); const d3 = duoc('tai', { the: gv }).du; a.equal(d3.thu.filter(k => k.thang === thang).length, d3.ghiDanh.length); a.equal(d3.dieuChinh.filter(k => k.thang === thang).length, 1); a.equal(new Set(d3.buoi.map(b => b.id)).size, d3.buoi.length);
+// Xóa dữ liệu giả, giữ giáo viên
+M.chay('xoaDuLieuGia()'); const d4 = duoc('tai', { the: gv }).du; a.equal(Object.values(d4).reduce((s, x) => s + x.length, 0), 0); duoc('ghi', { the: gv, ops: [{ t: 'lop', id: 'la', v: { ten: 'Lớp thật', lich: [], hocPhi: 1, mau: 0 } }] }); a.equal(duoc('tai', { the: gv }).du.lop[0].ten, 'Lớp thật');
+console.log('Tất cả kiểm tra đều đạt');

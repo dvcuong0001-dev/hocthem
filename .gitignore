@@ -1,0 +1,6 @@
+# Ghi chú riêng, có mật khẩu: không bao giờ đưa lên mạng
+luu.txt
+*.local.*
+.env*
+.vercel/
+node_modules/

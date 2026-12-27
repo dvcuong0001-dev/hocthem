@@ -1,0 +1,39 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "so-lop",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "5178",
+        "--bind",
+        "127.0.0.1"
+      ],
+      "port": 5178
+    },
+    {
+      "name": "so-lop-google",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "kiem-thu/may-chu-gia.js"
+      ],
+      "port": 5179
+    },
+    {
+      "name": "dang-len",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "5180",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "dang-len"
+      ],
+      "port": 5180
+    }
+  ]
+}
