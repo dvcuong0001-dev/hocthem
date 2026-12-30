@@ -2,7 +2,14 @@
 const a = require('assert'), M = require('./may-chu-gia.js');
 M.chay('caiDat()'); const nk = M.nhatKy.join('\n'), lay = r => nk.match(r)[1];
 const goi = (viec, d) => M.goi({ viec, ...d }), duoc = (v, d) => { const r = goi(v, d); a(r.ok, v + ': ' + r.loi); return r.kq; }, cam = (v, d, ma) => { const r = goi(v, d); a(!r.ok, v + ' phải bị từ chối'); if (ma) a.equal(r.ma, ma, r.loi); return r; };
-const gv = duoc('dangNhap', { taiKhoan: 'giaovien', matKhau: lay(/giaovien \/ (\S+)/) }).the, hs = duoc('dangNhap', { taiKhoan: 'KhoiNM ', matKhau: lay(/mẫu: khoinm \/ (\w+)\n/) }).the, pinK = lay(/PIN (\d+)/), ph = duoc('dangNhap', { vai: 'ph', taiKhoan: 'khoinm', matKhau: pinK }).the;
+const gv = duoc('dangNhap', { taiKhoan: 'giaovien', matKhau: lay(/giaovien \/ (\S+)/) }).the, hs0 = duoc('dangNhap', { taiKhoan: 'KhoiNM ', matKhau: lay(/mẫu: khoinm \/ (\w+)\n/) }).the, pinK = lay(/PIN (\d+)/), ph0 = duoc('dangNhap', { vai: 'ph', taiKhoan: 'khoinm', matKhau: pinK }).the;
+// Lần đầu: chưa đổi thì không làm được gì; đổi xong phiên cũ và mật khẩu được cấp hết tác dụng
+const mkK = lay(/mẫu: khoinm \/ (\w+)\n/); for (const the of [hs0, ph0]) for (const v of ['tai', 'taiVe', 'nopBai', 'taiLen']) cam(v, { the }, 'doiMK');
+cam('doiMK', { the: hs0, moi: mkK }); cam('doiMK', { the: hs0, moi: 'abc' }); for (const moi of [pinK, '12345', 'abcdef', '111111', '123456']) cam('doiMK', { the: ph0, moi });
+const dHS = duoc('doiMK', { the: hs0, moi: 'khoi-rieng' }), dPH = duoc('doiMK', { the: ph0, moi: '482915' }), hs = dHS.the, ph = dPH.the; a.equal(dHS.doiMK, false); a.equal(dPH.doiMK, false); a.equal(dPH.id, 'h34');
+cam('tai', { the: hs0 }, 'phien'); cam('tai', { the: ph0 }, 'phien'); cam('dangNhap', { taiKhoan: 'khoinm', matKhau: mkK }, 'sai'); cam('dangNhap', { vai: 'ph', taiKhoan: 'khoinm', matKhau: pinK }, 'sai'); cam('dangNhap', { taiKhoan: 'khoinm', matKhau: '482915' }, 'sai');
+a.equal(duoc('dangNhap', { taiKhoan: 'khoinm', matKhau: 'khoi-rieng' }).doiMK, false); a.equal(duoc('dangNhap', { vai: 'ph', taiKhoan: 'khoinm', matKhau: '482915' }).doiMK, false); cam('doiMK', { the: ph, cu: pinK, moi: '737373' }, 'sai');
+{ const h = duoc('tai', { the: gv }).du.hs, k = h.find(x => x.id === 'h34'); a.equal(k.pinRieng, true); a.equal(k.coMK, true); a.equal(h.filter(x => x.pinRieng).length, 1); a(!JSON.stringify(h).includes('482915')); }
 // Đọc lại đúng y dữ liệu đã ghi
 const du = duoc('tai', { the: gv }).du, mau = M.chay('JSON.stringify(taoDuLieu())'), m = JSON.parse(mau);
 for (const t of ['buoi', 'thu', 'dong']) a.deepEqual(du[t], m[t], t);
@@ -42,17 +49,18 @@ const d2 = duoc('tai', { the: gv }).du, hm = d2.hs.find(x => x.id === 'hm'); a.e
 a(!d2.dong.some(x => x.id === 'd1')); a.equal(d2.dong.find(x => x.id === 'dm').soTien, 1250000); a.equal(d2.dong.length, m.dong.length);
 // Mật khẩu: cấp mới làm phiên cũ hết hiệu lực; đổi PIN cũng vậy
 const mk = duoc('capMK', { the: gv, hs: ['h34', 'hm'] }).ds; a.equal(mk.length, 2); cam('tai', { the: hs }, 'phien');
-const hs2 = duoc('dangNhap', { taiKhoan: 'khoinm', matKhau: mk[0].mk }).the; cam('doiMK', { the: hs2, cu: 'sai', moi: 'abcdef1' }, 'sai'); cam('doiMK', { the: hs2, cu: mk[0].mk, moi: 'abc' }); duoc('doiMK', { the: hs2, cu: mk[0].mk, moi: 'abcdef1' }); cam('tai', { the: hs2 }, 'phien');
-duoc('ghi', { the: gv, ops: [{ t: 'hs', id: 'h34', v: { pin: '999999' } }] }); cam('tai', { the: ph }, 'phien');
+const hs2 = duoc('dangNhap', { taiKhoan: 'khoinm', matKhau: mk[0].mk }).the; cam('tai', { the: hs2 }, 'doiMK'); const hs3 = duoc('doiMK', { the: hs2, moi: 'abcdef1' }).the; cam('tai', { the: hs2 }, 'phien'); cam('doiMK', { the: hs3, cu: 'sai', moi: 'abcdef2' }, 'sai'); duoc('doiMK', { the: hs3, cu: 'abcdef1', moi: 'abcdef2' }); cam('tai', { the: hs3 }, 'phien');
+duoc('ghi', { the: gv, ops: [{ t: 'hs', id: 'h34', v: { pin: '999999' } }] }); cam('tai', { the: ph }, 'phien'); a.equal(duoc('dangNhap', { vai: 'ph', taiKhoan: 'khoinm', matKhau: '999999' }).doiMK, true); a.equal(duoc('tai', { the: gv }).du.hs.find(x => x.id === 'h34').pinRieng, false);
+for (const k in M.nho) delete M.nho[k];
 for (let i = 0; i < 5; i++) cam('dangNhap', { vai: 'ph', taiKhoan: 'khoinm', matKhau: '000000' }, 'sai'); cam('dangNhap', { vai: 'ph', taiKhoan: 'khoinm', matKhau: '999999' }, 'khoa');
 // Việc hằng ngày: đầu tháng tạo đủ khoản thu, chạy lại không trùng
 const thang = M.chay('Ngay.thang()'); duoc('ghi', { the: gv, ops: [...d2.thu, ...d2.dieuChinh.map(x => ({ ...x, dc: 1 }))].filter(x => x.thang === thang).map(x => ({ t: x.dc ? 'dieuChinh' : 'thu', id: x.id, xoa: 1 })) });
 M.chay('moiNgay()'); M.chay('moiNgay()'); const d3 = duoc('tai', { the: gv }).du; a.equal(d3.thu.filter(k => k.thang === thang).length, d3.ghiDanh.length); a.equal(d3.dieuChinh.filter(k => k.thang === thang).length, 1); a.equal(new Set(d3.buoi.map(b => b.id)).size, d3.buoi.length);
 // Nghỉ học: bảng cũ chưa có cột, việc hằng ngày không tạo thêm, dữ liệu cũ còn nguyên
 {
-  M.chay("['lop','hs','ghiDanh'].forEach(t => { const s = trang_(t), n = Object.keys(BANG[t][1]).length; s.o.forEach(r => { r.length = Math.min(r.length, n - 1); }); }); NHO_ = {}; 1");
+  M.chay("['lop','hs','ghiDanh','tk'].forEach(t => { const s = trang_(t), n = Object.keys(BANG[t][1]).length; s.o.forEach(r => { r.length = Math.min(r.length, n - 1); }); }); NHO_ = {}; 1");
   const t0 = duoc('tai', { the: gv }).du; a.equal(t0.lop[0].nghi, ''); a.equal(t0.hs.length, d3.hs.length);
-  const ph1 = t0.hs.find(h => h.id === 'h1'), p1 = duoc('dangNhap', { vai: 'ph', taiKhoan: ph1.taiKhoan, matKhau: ph1.pin }).the, truoc = duoc('tai', { the: p1 }).du;
+  const ph1 = t0.hs.find(h => h.id === 'h1'), p10 = duoc('dangNhap', { vai: 'ph', taiKhoan: ph1.taiKhoan, matKhau: ph1.pin }).the, p1 = duoc('doiMK', { the: p10, moi: '582047' }).the, truoc = duoc('tai', { the: p1 }).du;
   const qua = M.chay("Ngay.iso(Ngay.cong(Ngay.tu(Ngay.nay()), -1))");
   duoc('ghi', { the: gv, ops: [{ t: 'hs', id: 'h1', v: { nghi: qua } }, { t: 'lop', id: 'l11', v: { nghi: qua } }, ...t0.thu.filter(k => k.thang === thang).map(k => ({ t: 'thu', id: k.id, xoa: 1 })), ...t0.buoi.filter(b => b.ngay > qua).map(b => ({ t: 'buoi', id: b.id, xoa: 1 }))] });
   a.equal(M.chay("trang_('hs').o[0].slice(-1)[0]"), 'nghi'); M.chay('moiNgay()');
@@ -65,7 +73,7 @@ M.chay('moiNgay()'); M.chay('moiNgay()'); const d3 = duoc('tai', { the: gv }).du
 {
   const mk2 = duoc('capMK', { the: gv, hs: ['h34', 'h1'] }).ds; duoc('ghi', { the: gv, ops: [{ t: 'hs', id: 'h34', v: { ten: 'Khôi Mới', taiKhoan: 'khoimoi' } }] });
   cam('dangNhap', { taiKhoan: 'khoinm', matKhau: mk2[0].mk }, 'sai'); const k = duoc('dangNhap', { taiKhoan: 'khoimoi', matKhau: mk2[0].mk }); a.equal(k.ten, 'Khôi Mới');
-  const tr = duoc('tai', { the: gv }); a.equal(tr.ban, '1.2'); a(tr.du.nop.some(n => n.hs === 'h34'));
+  const tr = duoc('tai', { the: gv }); a.equal(tr.ban, '1.3'); a(tr.du.nop.some(n => n.hs === 'h34'));
   duoc('ghi', { the: gv, ops: [{ t: 'hs', id: 'h34', xoa: 1 }, ...['nop', 'thu', 'dong', 'ghiDanh'].flatMap(t => tr.du[t].filter(x => x.hs === 'h34').slice(t === 'nop' ? 1 : 0).map(x => ({ t, id: x.id, xoa: 1 })))] });
   cam('tai', { the: k.the }, 'phien'); cam('dangNhap', { taiKhoan: 'khoimoi', matKhau: mk2[0].mk }, 'sai');
   const s = duoc('tai', { the: gv }).du; for (const t of ['nop', 'thu', 'dong', 'ghiDanh']) a.deepEqual(s[t], tr.du[t].filter(x => x.hs !== 'h34'), t); a.equal(s.hs.length, tr.du.hs.length - 1); duoc('dangNhap', { taiKhoan: s.hs.find(h => h.id === 'h1').taiKhoan, matKhau: mk2[1].mk });

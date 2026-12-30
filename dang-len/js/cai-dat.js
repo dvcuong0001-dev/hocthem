@@ -70,9 +70,9 @@ HD.suaHS = ({ h }) => {
   h = Kho.hs(h);
   moHop('Sửa thông tin học sinh', `<div><label for="sTen">Họ tên</label><input class="o" id="sTen" name="ten" required autocomplete="off" value="${esc(h.ten)}"></div>
   <div class="luoi hai"><div><label for="sSdt">Điện thoại phụ huynh</label><input class="o" id="sSdt" name="sdt" inputmode="tel" autocomplete="off" value="${esc(h.sdtPH)}"></div><div><label for="sTruong">Trường</label><input class="o" id="sTruong" name="truong" autocomplete="off" value="${esc(h.truong)}"></div></div>
-  <div class="luoi hai"><div><label for="sTk">Tài khoản, cũng là mã học sinh</label><input class="o" id="sTk" name="tk" required autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(h.taiKhoan)}"></div><div><label for="sPin">Mã PIN phụ huynh</label><input class="o" id="sPin" name="pin" required inputmode="numeric" maxlength="6" autocomplete="off" value="${esc(h.pin)}"></div></div>
+  <div class="luoi hai"><div><label for="sTk">Tài khoản, cũng là mã học sinh</label><input class="o" id="sTk" name="tk" required autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(h.taiKhoan)}"></div><div><label for="sPin">Mã PIN cấp cho phụ huynh</label><input class="o" id="sPin" name="pin" required inputmode="numeric" maxlength="6" autocomplete="off" value="${esc(h.pin)}"></div></div>
   <div><button type="button" class="nut phu vua" data-a="pinMoi">Tạo mã PIN mới</button></div>
-  <p class="nho">Đổi tài khoản hoặc mã PIN thì nhớ gửi lại tin cho phụ huynh. Đổi tài khoản không làm đổi mật khẩu của học sinh.</p>
+  ${h.pinRieng ? '<p class="nho">Phụ huynh đã tự đặt mã PIN riêng nên mã cấp ở trên không còn dùng được. Nếu phụ huynh quên, bấm Tạo mã PIN mới rồi lưu.</p>' : ''}<p class="nho">Đổi tài khoản hoặc mã PIN thì nhớ gửi lại tin cho phụ huynh. Đổi tài khoản không làm đổi mật khẩu của học sinh.</p>
   <div class="vungxoa"><button type="button" class="lien" data-a="xoaHS" data-h="${h.id}">Xóa học sinh này</button></div>`, {
     luu(f) {
       const ten = f.ten.value.trim(), tk = f.tk.value.trim().toLowerCase(), pin = f.pin.value.trim();
@@ -81,6 +81,7 @@ HD.suaHS = ({ h }) => {
       if (tk === 'giaovien' || S.hs.some(x => x !== h && x.taiKhoan === tk)) return loiHop('Tài khoản này đã có người dùng.');
       if (!/^\d{6}$/.test(pin)) return loiHop('Mã PIN phải đủ 6 số.');
       if (tk !== h.taiKhoan && GG.bat && !(GG.ban >= 1.1)) return loiHop('Đổi tài khoản cần cập nhật mã máy chủ lên bản 1.1.');
+      if (pin !== h.pin) h.pinRieng = false;
       Object.assign(h, { ten, taiKhoan: tk, pin, sdtPH: f.sdt.value.trim(), truong: f.truong.value.trim() }); bao('Đã lưu thông tin học sinh');
     },
   });

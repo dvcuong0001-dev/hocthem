@@ -44,11 +44,14 @@ Cách đơn giản nhất là mở https://app.netlify.com/drop, đăng ký tài
 3. Khi sẵn sàng, vào Apps Script, chọn hàm **xoaDuLieuGia** và bấm **Chạy**. Hàm này sao lưu rồi xóa mọi lớp, học sinh, bài và học phí. **Đừng chạy lại khi đã có dữ liệu thật.**
 4. Thêm lớp, dán danh sách học sinh từ Excel, rồi vào từng lớp bấm **Cấp mật khẩu**.
 
+Lần đầu đăng nhập, học sinh phải đổi mật khẩu và phụ huynh phải đổi mã PIN được cấp rồi mới xem được nội dung.
+
 ## Khi cần
 
 | Việc | Cách làm |
 |---|---|
 | Học sinh quên mật khẩu | Trang của em đó, **Cấp lại mật khẩu** |
+| Phụ huynh quên mã PIN | Trang của em đó, **Sửa thông tin**, **Tạo mã PIN mới**, Lưu, rồi gửi lại tin cho phụ huynh |
 | Giáo viên quên mật khẩu | Apps Script, chạy hàm **datLaiMatKhauGiaoVien**, xem trong Nhật ký thực thi |
 | Khôi phục dữ liệu cũ | Drive, **Sổ lớp / Sao lưu**: mỗi đêm một bản, giữ 30 bản gần nhất |
 | Nhập sai mật khẩu 5 lần | Tự mở lại sau 15 phút |

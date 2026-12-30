@@ -6,6 +6,7 @@ function thanhThu(vai) {
 }
 function ve() {
   if (GG.bat && canVao()) { truoc = null; document.body.classList.remove('toan'); $('#thu').innerHTML = ''; $('#app').innerHTML = V.dangNhap(); return; }
+  if (GG.bat && GG.phien.doiMK) { truoc = null; document.body.classList.remove('toan'); $('#thu').innerHTML = thanhGG(); $('#app').innerHTML = V.doiLanDau(); return; }
   if (!S) return;
   let h = location.hash.slice(1) || 'gv';
   // Đã đăng nhập vai nào thì chỉ xem trang của vai đó

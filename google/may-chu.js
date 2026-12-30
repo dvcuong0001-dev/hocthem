@@ -1,6 +1,6 @@
 // ===== Máy chủ Sổ lớp, chạy trong tài khoản Google của trung tâm =====
 // Hàm có dấu _ ở cuối là hàm nội bộ. Các hàm bạn được chạy tay: caiDat, datLaiMatKhauGiaoVien, xoaDuLieuGia.
-const MUI_GIO = 'Asia/Ho_Chi_Minh', PHIEN_BAN = '1.2';
+const MUI_GIO = 'Asia/Ho_Chi_Minh', PHIEN_BAN = '1.3';
 
 // Giờ luôn theo Việt Nam, không phụ thuộc cài đặt tài khoản
 Ngay.bayGio = () => Utilities.formatDate(new Date(), MUI_GIO, "yyyy-MM-dd'T'HH:mm");
@@ -19,7 +19,7 @@ const BANG = {
   dieuChinh: ['ThuThemGiamTru', { id: 's', thang: 's', hs: 's', ten: 's', soTien: 'n', dk: 's', dot: 's', lop: 's', tenHS: 'x' }],
   dinhKy: ['HangThang', { id: 's', hs: 's', ten: 's', soTien: 'n', tu: 's', tenHS: 'x' }],
   dong: ['DaDong', { id: 's', hs: 's', ngay: 's', soTien: 'n', cach: 's', tenHS: 'x' }],
-  tk: ['TaiKhoan', { id: 's', vai: 's', ten: 's', taiKhoan: 's', muoi: 's', bam: 's' }],
+  tk: ['TaiKhoan', { id: 's', vai: 's', ten: 's', taiKhoan: 's', muoi: 's', bam: 's', tuDoi: 's' }],
   tep: ['Tep', { id: 's', loai: 's', hs: 's', bai: 's', drive: 's', ten: 's', mime: 's', luc: 's' }],
 };
 const CHINH = ['lop', 'hs', 'ghiDanh', 'buoi', 'bai', 'nop', 'thu', 'dieuChinh', 'dinhKy', 'dong'];
@@ -106,14 +106,18 @@ function ngauNhien_(n) {
 function bam_(mk, muoi) { let x = muoi + mk; for (let i = 0; i < 200; i++) x = Utilities.base64Encode(Utilities.computeHmacSha256Signature(x, muoi)); return x; }
 const ky_ = s => Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(s, cai_().getProperty('BI_MAT')));
 function datMK_(id, vai, ten, taiKhoan, mk) { const muoi = ngauNhien_(16); return { id, vai, ten, taiKhoan, muoi, bam: bam_(mk, muoi) }; }
+// Mã PIN phụ huynh tự đặt nằm ở bảng TaiKhoan, đã băm; cột pin của học sinh luôn là mã giáo viên cấp
+const maTK_ = (vai, id) => vai === 'ph' ? 'ph-' + id : id;
+// Cột tuDoi ghi lúc người dùng tự đổi. Còn trống nghĩa là vẫn dùng mật khẩu giáo viên cấp
+const phaiDoi_ = (vai, id) => { if (vai === 'gv') return false; const t = tim_('tk', maTK_(vai, id)); return !t || !t.tuDoi; };
 // Đổi mật khẩu hoặc mã PIN là mọi phiên cũ hết hiệu lực
 function vanTay_(vai, id) {
-  if (vai === 'ph') { const h = tim_('hs', id); return h && h.pin ? ky_('pin' + h.pin).slice(0, 12) : ''; }
+  if (vai === 'ph') { const h = tim_('hs', id), r = h && tim_('tk', maTK_('ph', id)); if (r) return ky_(r.bam).slice(0, 12); return h && h.pin ? ky_('pin' + h.pin).slice(0, 12) : ''; }
   const t = doc_('tk').ds.find(x => x.id === id && x.vai === vai); return t ? ky_(t.bam).slice(0, 12) : '';
 }
 function taoPhien_(vai, id, ten, taiKhoan) {
   const p = Utilities.base64EncodeWebSafe(JSON.stringify({ vai, id, v: vanTay_(vai, id), het: Date.now() + (vai === 'gv' ? 7 : 60) * 864e5 }));
-  return { the: p + '.' + ky_(p), vai, id, ten, taiKhoan };
+  return { the: p + '.' + ky_(p), vai, id, ten, taiKhoan, doiMK: phaiDoi_(vai, id) };
 }
 function xemPhien_(the) {
   const sai = () => tuChoi_('Phiên đăng nhập đã hết. Vui lòng đăng nhập lại.', 'phien'), [p, k] = String(the || '').split('.');
@@ -133,10 +137,11 @@ const VIEC = {
     const sai = demSai_('sai:' + (ph ? 'ph:' : '') + ten.slice(0, 60));
     if (ph) {
       const h = doc_('hs').ds.find(x => x.taiKhoan === ten);
-      if (!h || !h.pin || h.pin !== mk) { sai(); tuChoi_('Mã học sinh hoặc mã PIN chưa đúng.', 'sai'); }
+      const r = h && tim_('tk', maTK_('ph', h.id));
+      if (!h || (r ? bam_(mk, r.muoi) !== r.bam : !h.pin || h.pin !== mk)) { sai(); tuChoi_('Mã học sinh hoặc mã PIN chưa đúng.', 'sai'); }
       return taoPhien_('ph', h.id, h.ten, ten);
     }
-    const t = doc_('tk').ds.find(x => x.taiKhoan === ten);
+    const t = doc_('tk').ds.find(x => x.taiKhoan === ten && x.vai !== 'ph');
     if (!t || bam_(mk, t.muoi) !== t.bam) { sai(); tuChoi_('Tài khoản hoặc mật khẩu chưa đúng.', 'sai'); }
     return taoPhien_(t.vai, t.id, t.ten, ten);
   },
@@ -150,7 +155,7 @@ const VIEC = {
       const bo = [];
       CHINH.forEach(t => {
         const cua = (d.ops || []).filter(o => o.t === t && o.id); if (!cua.length) return;
-        const cot = BANG[t][1], sua = [], xoa = [];
+        const cot = BANG[t][1], sua = [], xoa = [], pinMoi = [];
         cua.forEach(o => {
           const cu = tim_(t, o.id);
           if (o.xoa) { if (cu) xoa.push(o.id); return; }
@@ -158,10 +163,11 @@ const VIEC = {
           if (t === 'nop' && (!cu || cu.lan !== o.lan)) return void bo.push(o.id);
           const x = Object.assign({ id: o.id }, cu);
           Object.keys(o.v || {}).forEach(c => { if (cot[c] && cot[c] !== 'x' && c !== 'id' && (t !== 'nop' || ['diemTL', 'net', 'loiPhe'].includes(c))) x[c] = o.v[c]; });
+          if (t === 'hs' && cu && cu.pin !== x.pin) pinMoi.push(x.id);
           sua.push(x);
         });
         ghi_(t, sua, xoa);
-        if (t === 'hs') dongBoTK_(sua, xoa);
+        if (t === 'hs') dongBoTK_(sua, xoa, pinMoi);
       });
       // Bài vừa nộp trong lúc giáo viên xóa học sinh
       const hsXoa = (d.ops || []).filter(o => o.t === 'hs' && o.xoa).map(o => o.id);
@@ -224,22 +230,27 @@ const VIEC = {
   },
 
   doiMK(d, p) {
-    if (p.vai === 'ph') tuChoi_('Mã PIN do giáo viên cấp.');
-    const moi = String(d.moi || '').trim(), it = p.vai === 'gv' ? 8 : 6;
+    const ph = p.vai === 'ph', moi = String(d.moi || '').trim(), it = p.vai === 'gv' ? 8 : 6;
+    if (ph && !/^\d{6}$/.test(moi)) tuChoi_('Mã PIN mới phải đủ 6 số.');
+    if (ph && (/^(\d)\1{5}$/.test(moi) || ['123456', '654321'].includes(moi))) tuChoi_('Mã PIN này quá dễ đoán. Hãy chọn mã khác.');
     if (moi.length < it) tuChoi_('Mật khẩu mới cần ít nhất ' + it + ' ký tự.');
     return khoa_(() => {
-      const t = tim_('tk', p.id), sai = demSai_('doi:' + p.id);
-      if (bam_(String(d.cu || '').trim(), t.muoi) !== t.bam) { sai(); tuChoi_('Mật khẩu hiện tại chưa đúng.', 'sai'); }
-      ghi_('tk', [datMK_(t.id, t.vai, t.ten, t.taiKhoan, moi)]);
-      return taoPhien_(t.vai, t.id, t.ten, t.taiKhoan);
+      xemPhien_(d.the); // vừa chờ xếp hàng, mật khẩu có thể đã được cấp lại
+      const id = maTK_(p.vai, p.id), h = p.vai === 'gv' ? null : tim_('hs', p.id), t = tim_('tk', id) || { id, vai: 'ph', ten: h.ten, taiKhoan: h.taiKhoan };
+      const la = mk => t.bam ? bam_(mk, t.muoi) === t.bam : h.pin === mk;
+      // Lần đầu vừa đăng nhập bằng mật khẩu được cấp nên không hỏi lại
+      if (!phaiDoi_(p.vai, p.id)) { const sai = demSai_('doi:' + id); if (!la(String(d.cu || '').trim())) { sai(); tuChoi_(ph ? 'Mã PIN hiện tại chưa đúng.' : 'Mật khẩu hiện tại chưa đúng.', 'sai'); } }
+      if (la(moi) || (ph && h.pin === moi)) tuChoi_(ph ? 'Mã PIN mới phải khác mã giáo viên cấp và mã đang dùng.' : 'Mật khẩu mới phải khác mật khẩu đang dùng.');
+      ghi_('tk', [Object.assign(datMK_(id, p.vai, t.ten, t.taiKhoan, moi), { tuDoi: Ngay.bayGio() })]);
+      return taoPhien_(p.vai, p.id, t.ten, t.taiKhoan);
     });
   },
 };
-// Tài khoản đăng nhập đi theo học sinh: đổi tên, đổi tài khoản, xóa
-function dongBoTK_(sua, xoa) {
-  const tk = doc_('tk').ds.filter(t => t.vai === 'hs'), doi = [];
-  sua.forEach(h => { const t = tk.find(x => x.id === h.id); if (t && (t.ten !== h.ten || t.taiKhoan !== h.taiKhoan)) doi.push(Object.assign({}, t, { ten: h.ten, taiKhoan: h.taiKhoan })); });
-  const bo = tk.filter(t => xoa.includes(t.id)).map(t => t.id);
+// Tài khoản đăng nhập đi theo học sinh: đổi tên, đổi tài khoản, xóa. Giáo viên cấp PIN mới thì bỏ PIN phụ huynh tự đặt
+function dongBoTK_(sua, xoa, pinMoi) {
+  const tk = doc_('tk').ds.filter(t => t.vai !== 'gv'), doi = [], boPH = xoa.concat(pinMoi).map(id => maTK_('ph', id));
+  sua.forEach(h => tk.forEach(t => { if ((t.id === h.id || t.id === maTK_('ph', h.id)) && !boPH.includes(t.id) && (t.ten !== h.ten || t.taiKhoan !== h.taiKhoan)) doi.push(Object.assign({}, t, { ten: h.ten, taiKhoan: h.taiKhoan })); }));
+  const bo = tk.filter(t => xoa.includes(t.id) || boPH.includes(t.id)).map(t => t.id);
   if (doi.length || bo.length) ghi_('tk', doi, bo);
 }
 const chiGV_ = p => { if (p.vai !== 'gv') tuChoi_('Bạn không có quyền làm việc này.', 'quyen'); };
@@ -269,7 +280,7 @@ function kieuTep_(b) {
 function goiGV_() {
   const r = {}; CHINH.forEach(t => { r[t] = doc_(t).ds; });
   const co = {}; doc_('tk').ds.forEach(t => { co[t.id] = true; });
-  r.hs = r.hs.map(h => Object.assign({}, h, { coMK: !!co[h.id] }));
+  r.hs = r.hs.map(h => Object.assign({}, h, { coMK: !!co[h.id], pinRieng: !!co[maTK_('ph', h.id)] }));
   return { du: r, ban: PHIEN_BAN };
 }
 // Gói dữ liệu của riêng một em. Học sinh không nhận đáp án khi chưa được phép; phụ huynh nhận thêm chuyên cần và học phí.
@@ -315,7 +326,9 @@ function doPost(e) {
   try {
     const d = JSON.parse(e.postData.contents), f = Object.prototype.hasOwnProperty.call(VIEC, d.viec) && VIEC[d.viec];
     if (!f) tuChoi_('Không có việc này.');
-    r = { ok: true, kq: f(d, d.viec === 'dangNhap' ? null : xemPhien_(d.the)) };
+    const p = d.viec === 'dangNhap' ? null : xemPhien_(d.the);
+    if (p && d.viec !== 'doiMK' && phaiDoi_(p.vai, p.id)) tuChoi_('Cần đổi ' + (p.vai === 'ph' ? 'mã PIN' : 'mật khẩu') + ' được cấp trước khi dùng tiếp. Hãy tải lại trang.', 'doiMK');
+    r = { ok: true, kq: f(d, p) };
   } catch (x) {
     if (!(x instanceof Loi_)) console.error(x && x.stack || x);
     r = { ok: false, loi: x instanceof Loi_ ? x.chu : 'Máy chủ gặp lỗi. Vui lòng thử lại.', ma: x instanceof Loi_ ? x.ma : 'may' };

@@ -16,6 +16,7 @@ const GG = {
     if (r.ok) return r.kq;
     const e = Object.assign(new Error(r.loi), { ma: r.ma });
     if (r.ma === 'phien' && GG.phien) GG.hetPhien();
+    if (r.ma === 'doiMK' && GG.phien) GG.phaiDoi();
     throw e;
   },
 
@@ -29,7 +30,7 @@ const GG = {
     if (GG.phien.vai !== 'gv') { S.xem.hs = GG.phien.id; S.xem.moPH = GG.phien.id; }
     Kho.donXem(); GG.luc = Date.now(); GG.anh = GG.chup();
   },
-  cot: r => Object.fromEntries(Object.entries(r).filter(([k, v]) => k !== 'id' && k !== 'coMK' && v !== undefined).map(([k, v]) => [k, JSON.stringify(v)])),
+  cot: r => Object.fromEntries(Object.entries(r).filter(([k, v]) => k !== 'id' && k !== 'coMK' && k !== 'pinRieng' && v !== undefined).map(([k, v]) => [k, JSON.stringify(v)])),
   chup: () => Object.fromEntries(GG.BANG.map(t => [t, new Map(S[t].map(r => [r.id, GG.cot(r)]))])),
   // Những gì đã đổi so với lần lưu trước
   khac() {
@@ -84,7 +85,7 @@ const GG = {
   },
   // Quay lại trang sau một lúc thì lấy dữ liệu mới, trừ khi đang làm dở
   lamMoi() {
-    if (!GG.phien || !S || Date.now() - GG.luc < 90000 || document.hidden || $('#hop').open || /^#(gv-(cham|giao|sua)|hs-lam)/.test(location.hash) || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return;
+    if (!GG.phien || !S || canVao() || Date.now() - GG.luc < 90000 || document.hidden || $('#hop').open || /^#(gv-(cham|giao|sua)|hs-lam)/.test(location.hash) || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return;
     GG.luc = Date.now(); GG.taiLai().catch(() => {});
   },
 
@@ -98,16 +99,18 @@ const GG = {
 
   /* ---- Phiên đăng nhập ---- */
   async vao(phien) {
-    GG.phien = phien; GG.nho.ghi('phien', phien); S = null; veCho('Đang tải dữ liệu…');
+    GG.phien = phien; GG.nho.ghi('phien', phien); S = null; if (phien.doiMK) return; veCho('Đang tải dữ liệu…');
     // Thay đổi chưa kịp gửi ở lần trước
     const cho = GG.nho.doc('cho-' + GG.khoa());
     if (cho?.length) { await GG.goi('ghi', { ops: cho }); GG.nho.ghi('cho-' + GG.khoa(), null); }
     GG.nap(await GG.goi('tai')); GG.tt = 'Đã lưu';
   },
   hetPhien() { GG.phien = null; S = null; clearTimeout(GG.hen); GG.nho.ghi('phien', null); $('#hop').close(); ve(); },
+  // Còn dùng mật khẩu giáo viên cấp: chỉ hiện trang đổi mật khẩu, đổi xong mới tải dữ liệu
+  phaiDoi() { GG.phien.doiMK = true; GG.nho.ghi('phien', GG.phien); S = null; $('#hop').close(); ve(); },
   async khoiDong() {
     const p = GG.nho.doc('phien');
-    if (p) try { await GG.vao(p); } catch (e) { if (GG.phien) return veCho(e.message, true); }
+    if (p) try { await GG.vao(p); } catch (e) { if (GG.phien && !GG.phien.doiMK) return veCho(e.message, true); }
     ve();
   },
 };
@@ -122,33 +125,61 @@ HD.thuLaiGG = () => GG.khoiDong();
 
 /* ---- Trang đăng nhập ---- */
 const phTuLink = () => (location.hash.match(/^#ph-([a-z0-9]+)$/) || [])[1];
-const canVao = () => !GG.phien || phTuLink() && !(GG.phien.vai === 'ph' && GG.phien.taiKhoan === phTuLink());
+// Đang đăng nhập vai khác mà mở trang học sinh hoặc phụ huynh thì hiện ô đăng nhập của trang đó, phiên cũ giữ tới khi vào được
+const vaiKhac = () => { const v = (location.hash.match(/^#(hs|ph)(-|$)/) || [])[1]; return !!v && v !== GG.phien.vai; };
+const canVao = () => !GG.phien || vaiKhac() || !!phTuLink() && GG.phien.taiKhoan !== phTuLink();
 V.dangNhap = () => {
   const tk = phTuLink(), ph = !!tk || location.hash === '#ph';
   return khungHS(`<div class="tieude"><h1>${ph ? 'Tra cứu dành cho phụ huynh' : 'Đăng nhập'}</h1></div>`, `<form class="luoi" style="max-width:400px" data-vao="${ph ? 'ph' : ''}">
     <div><label for="vTk">${ph ? 'Mã học sinh' : 'Tài khoản'}</label><input class="o" id="vTk" name="taiKhoan" autocomplete="username" autocapitalize="none" spellcheck="false" value="${esc(tk || '')}" required></div>
     <div><label for="vMk">${ph ? 'Mã PIN' : 'Mật khẩu'}</label><input class="o ${ph ? 'pin' : ''}" id="vMk" name="matKhau" type="${ph ? 'text' : 'password'}" ${ph ? 'inputmode="numeric" maxlength="6" autocomplete="off"' : 'autocomplete="current-password"'} required></div>
     <p id="loiVao" role="alert" style="color:var(--do);font-weight:600"></p><div><button class="nut">${ph ? 'Xem kết quả' : 'Đăng nhập'}</button></div>
-    <p>${ph ? 'Mã học sinh và mã PIN nằm trong tin nhắn giáo viên đã gửi. <a href="#hs">Giáo viên, học sinh đăng nhập ở đây</a>' : 'Quên mật khẩu thì nhờ giáo viên cấp lại. <a href="#ph">Phụ huynh tra cứu ở đây</a>'}</p></form>`, ph ? 'Phụ huynh' : 'Học sinh');
+    <p>${ph ? 'Mã học sinh và mã PIN nằm trong tin nhắn giáo viên đã gửi. <a href="#hs">Giáo viên, học sinh đăng nhập ở đây</a>' : 'Quên mật khẩu thì nhờ giáo viên cấp lại. <a href="#ph">Phụ huynh tra cứu ở đây</a>'}</p>
+    ${GG.phien ? `<p>Máy này đang đăng nhập: ${esc(GG.phien.ten)}${GG.phien.vai === 'ph' ? ' (phụ huynh)' : ''}. <a href="#${GG.phien.vai}">Quay lại trang đó</a></p>` : ''}</form>`, ph ? 'Phụ huynh' : 'Học sinh');
 };
 document.addEventListener('submit', async e => {
   if (!e.target.matches('[data-vao]')) return;
   e.preventDefault(); const f = e.target, nut = $('.nut', f); $('#loiVao').textContent = ''; nut.disabled = true; nut.textContent = 'Đang kiểm tra…';
   try {
     const p = await GG.goi('dangNhap', { vai: f.dataset.vao, taiKhoan: f.taiKhoan.value, matKhau: f.matKhau.value });
+    if (GG.phien) { // đổi tài khoản: gửi nốt thay đổi của giáo viên rồi dọn tệp của phiên cũ
+      if (S && GG.phien.vai === 'gv') try { await GG.dongBo(); } catch { throw new Error('Tài khoản giáo viên còn thay đổi chưa lưu lên Google. Kiểm tra mạng rồi thử lại.'); }
+      Tep.xoaHet();
+    }
     history.replaceState(null, '', '#' + p.vai);
-    try { await GG.vao(p); } catch (x) { if (GG.phien) return veCho(x.message, true); }
+    try { await GG.vao(p); } catch (x) { if (GG.phien && !GG.phien.doiMK) return veCho(x.message, true); }
     ve();
   } catch (x) { nut.disabled = false; nut.textContent = f.dataset.vao ? 'Xem kết quả' : 'Đăng nhập'; $('#loiVao').textContent = x.message; }
 });
-const thanhGG = () => !GG.phien ? '' : `<span class="chu">${esc(GG.phien.ten)}</span>${GG.phien.vai === 'gv' ? `<span id="ttLuu" role="status" data-loi="${/^Chưa/.test(GG.tt)}">${GG.tt}</span>` : ''}<button data-a="taiLaiGG">Tải lại</button>${GG.phien.vai === 'ph' ? '' : '<button data-a="doiMK">Đổi mật khẩu</button>'}<button class="cuoi" data-a="thoatGG">Thoát</button>`;
+/* ---- Đổi mật khẩu, mã PIN ---- */
+const tenMK = () => GG.phien.vai === 'ph' ? 'mã PIN' : 'mật khẩu';
+const oMK = (id, name, nhan, tuDien) => `<div><label for="${id}">${nhan}</label><input class="o ${GG.phien.vai === 'ph' ? 'pin' : ''}" id="${id}" name="${name}" ${GG.phien.vai === 'ph' ? 'type="text" inputmode="numeric" pattern="[0-9]{6}" title="6 chữ số" maxlength="6" autocomplete="off"' : `type="password" autocomplete="${tuDien}-password" ${tuDien === 'new' ? `minlength="${GG.phien.vai === 'gv' ? 8 : 6}"` : ''}`} required></div>`;
+const oMoi = () => oMK('mkMoi', 'moi', `${GG.phien.vai === 'ph' ? 'Mã PIN mới (6 số)' : `Mật khẩu mới (ít nhất ${GG.phien.vai === 'gv' ? 8 : 6} ký tự)`}`, 'new') + oMK('mkLai', 'lai', `Nhập lại ${tenMK()} mới`, 'new');
+const lechMK = f => f.moi.value.trim() !== f.lai.value.trim() && `Hai lần nhập ${tenMK()} mới chưa giống nhau.`;
+V.doiLanDau = () => { const ph = GG.phien.vai === 'ph'; return khungHS(`<div class="tieude"><h1>Đổi ${tenMK()} lần đầu</h1></div>`, `<form class="luoi" style="max-width:400px" data-doi>
+    <p>${ph ? `Phụ huynh em ${esc(GG.phien.ten)} đang dùng mã PIN giáo viên cấp. Hãy đặt mã PIN riêng để xem kết quả của em.` : `Chào ${esc(GG.phien.ten)}, em đang dùng mật khẩu giáo viên cấp. Hãy đặt mật khẩu riêng để vào lớp.`}</p>
+    <input type="text" name="username" autocomplete="username" value="${esc(GG.phien.taiKhoan)}" hidden>${oMoi()}
+    <p id="loiDoi" role="alert" style="color:var(--do);font-weight:600"></p><div><button class="nut">Lưu và tiếp tục</button></div>
+    <p>Từ lần sau, đăng nhập bằng ${tenMK()} mới. Nếu quên thì nhờ giáo viên cấp lại.</p></form>`, ph ? 'Phụ huynh' : 'Học sinh'); };
+document.addEventListener('submit', async e => {
+  if (!e.target.matches('[data-doi]')) return;
+  e.preventDefault(); const f = e.target, nut = $('.nut', f), lech = lechMK(f); $('#loiDoi').textContent = lech || ''; if (lech) return f.lai.focus();
+  nut.disabled = true; nut.textContent = 'Đang lưu…';
+  let p; try { p = await GG.goi('doiMK', { moi: f.moi.value }); } catch (x) { nut.disabled = false; nut.textContent = 'Lưu và tiếp tục'; const o = $('#loiDoi'); if (o) o.textContent = x.message; return; }
+  try { await GG.vao(p); } catch (x) { if (GG.phien && !GG.phien.doiMK) return veCho(x.message, true); }
+  ve(); if (S) bao(`Đã đổi ${tenMK()}`);
+});
+const thanhGG = () => !GG.phien ? '' : GG.phien.doiMK ? `<span class="chu">${esc(GG.phien.ten)}</span><button class="cuoi" data-a="thoatGG">Thoát</button>` : `<span class="chu">${esc(GG.phien.ten)}</span>${GG.phien.vai === 'gv' ? `<span id="ttLuu" role="status" data-loi="${/^Chưa/.test(GG.tt)}">${GG.tt}</span>` : ''}<button data-a="taiLaiGG">Tải lại</button>${GG.phien.vai === 'ph' && !('doiMK' in GG.phien) ? '' : `<button data-a="doiMK">Đổi ${tenMK()}</button>`}<button class="cuoi" data-a="thoatGG">Thoát</button>`;
 HD.taiLaiGG = async () => { try { await GG.taiLai(); bao('Đã lấy dữ liệu mới nhất'); } catch (e) { bao(e.message); } };
 HD.thoatGG = async () => {
   if (S && GG.phien?.vai === 'gv') try { await GG.dongBo(); } catch { return bao('Còn thay đổi chưa lưu lên Google. Kiểm tra mạng rồi thoát lại.'); }
   Tep.xoaHet(); const vai = GG.phien?.vai; GG.hetPhien(); location.hash = vai === 'ph' ? 'ph' : 'hs';
 };
-HD.doiMK = () => moHop('Đổi mật khẩu', `<div><label for="mkCu">Mật khẩu hiện tại</label><input class="o" id="mkCu" name="cu" type="password" autocomplete="current-password" required></div><div><label for="mkMoi">Mật khẩu mới</label><input class="o" id="mkMoi" name="moi" type="password" autocomplete="new-password" minlength="${GG.phien.vai === 'gv' ? 8 : 6}" required></div>`, {
-  nut: 'Đổi mật khẩu', luu(f) { GG.goi('doiMK', { cu: f.cu.value, moi: f.moi.value }).then(p => { GG.phien = p; GG.nho.ghi('phien', p); $('#hop').close(); bao('Đã đổi mật khẩu'); }, e => loiHop(e.message)); return false; },
+HD.doiMK = () => moHop(`Đổi ${tenMK()}`, oMK('mkCu', 'cu', GG.phien.vai === 'ph' ? 'Mã PIN hiện tại' : 'Mật khẩu hiện tại', 'current') + oMoi(), {
+  nut: `Đổi ${tenMK()}`, luu(f) {
+    const lech = lechMK(f); if (lech) return loiHop(lech);
+    GG.goi('doiMK', { cu: f.cu.value, moi: f.moi.value }).then(p => { GG.phien = p; GG.nho.ghi('phien', p); $('#hop').close(); bao(`Đã đổi ${tenMK()}`); }, e => loiHop(e.message)); return false;
+  },
 });
 
 /* ---- Cấp mật khẩu học sinh ---- */
@@ -160,7 +191,7 @@ HD.capMK = async ({ l, h }) => {
       $('.nut:not(.phu)', f).disabled = true;
       GG.dongBo().then(() => GG.goi('capMK', { hs: ds.map(x => x.id) })).then(({ ds: ra }) => {
         ra.forEach(x => { Kho.hs(x.id).coMK = true; }); $('#hop').close(); ve();
-        hopTinNhan('Tài khoản học sinh', ra.map(x => `${Kho.hs(x.id).ten}\nTài khoản: ${Kho.hs(x.id).taiKhoan}\nMật khẩu: ${x.mk}`).join('\n\n'));
+        hopTinNhan('Tài khoản học sinh', ra.map(x => `${Kho.hs(x.id).ten}\nTài khoản: ${Kho.hs(x.id).taiKhoan}\nMật khẩu: ${x.mk}`).join('\n\n') + '\n\nLần đầu đăng nhập, em sẽ được yêu cầu đổi sang mật khẩu riêng.');
       }).catch(e => { loiHop(e.message); $('.nut:not(.phu)', f).disabled = false; });
       return false;
     },
